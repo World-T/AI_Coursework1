@@ -1,10 +1,15 @@
-# Group:
-# Student IDs:
-# CMP-6058A-26-SEM1-A
-# LI Baohong：100564842
-# YONG Zian：100567845
-# SUN Bomin：100567853
-# DING Sibo：100565862
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+Hinger Project
+Coursework 001 for: CMP-6058A Artificial Intelligence
+
+Includes gameplay loop and play function for Task 3
+
+@author: [Group Number] (100564842, 100567845, 100567853, and 100565862)
+@date:   15/10/2026
+
+"""
 
 from a1_state import State
 from a2_agent import Agent
@@ -41,11 +46,12 @@ def play(state, agentA, agentB):
         opp = players[opp_turn]
 
         # 获取当前棋盘上所有合法的字母动作 (A-Y)
+        letters = ["ABCDE", "FGHIJ", "KLMNO", "PQRST", "UVWXY"]
         valid_moves = []
         for r in range(State.size):
             for c in range(State.size):
                 if state.grid[r][c] == 1:
-                    valid_moves.append(chr(ord('A') + r * State.size + c))
+                    valid_moves.append(letters[r][c])
 
         # 'Z' 是合法的特殊动作，代表认输
         valid_moves.append('Z')

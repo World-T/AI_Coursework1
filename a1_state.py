@@ -1,10 +1,15 @@
-# Group:
-# Student IDs:
-# CMP-6058A-26-SEM1-A
-# LI Baohong：100564842
-# YONG Zian：100567845
-# SUN Bomin：100567853
-# DING Sibo：100565862
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+Hinger Project
+Coursework 001 for: CMP-6058A Artificial Intelligence
+
+Includes a State class for Task 1
+
+@author: [Group Number] (100564842, 100567845, 100567853, and 100565862)
+@date:   15/10/2026
+
+"""
 
 class State:
     size = 5  # Hinger 游戏棋盘大小为 5x5
@@ -15,9 +20,25 @@ class State:
         如果 grid 为 None，则初始化一个全为 0 (空) 的棋盘。
         """
         if grid is None:
-            self.grid = [[0 for _ in range(State.size)] for _ in range(State.size)]
+            self.grid = []
+
+            for row_number in range(State.size):
+                row = []
+
+                for column_number in range(State.size):
+                    row.append(0)
+
+                self.grid.append(row)
         else:
-            self.grid = [row[:] for row in grid]  # 深拷贝，避免修改原棋盘
+            self.grid = []
+
+            for row in grid:
+                new_row = []
+
+                for cell in row:
+                    new_row.append(cell)
+
+                self.grid.append(new_row) # 深拷贝，避免外部修改影响内部状态
 
     def __str__(self):
         """返回棋盘的字符串表示 (无边框矩阵)"""
@@ -81,45 +102,55 @@ class State:
         if action == 'Z':
             return 0, 0
 
-        # 根据 A-Y 字母计算对应的行列坐标，ord(action) - ord('A')：把字母转换成从 0 开始的编号。A 是 0，B 是 1
-        r = (ord(action) - ord('A')) // State.size # State.size：用编号除以棋盘宽度 5，取整数商，得到行号 r
-        c = (ord(action) - ord('A')) % State.size # 用编号除以棋盘宽度 5，取余数，得到列号 c
+        letters = ["ABCDE", "FGHIJ", "KLMNO", "PQRST", "UVWXY"]
 
-        if self.grid[r][c] == 0:
-            raise ValueError(f"Invalid move: Cell {action} at ({r},{c}) is already empty.")
+        r = -1
+        c = -1
+        for row, row_letters in enumerate(letters):
+            if action in row_letters:
+                r = row
+                c = row_letters.index(action)
+                break
 
-        # 1. 计算 Cost (相邻为 1 的格子数量)
-        cost = 0
-        for dr in [-1, 0, 1]:
-            for dc in [-1, 0, 1]:
-                if dr == 0 and dc == 0:
-                    continue
-                nr, nc = r + dr, c + dc
-                if 0 <= nr < State.size and 0 <= nc < State.size:
-                    if self.grid[nr][nc] == 1:
-                        cost += 1
+        # 只有找到对应位置且格子里是 1，才执行操作
+        if r != -1 and c != -1 and self.grid[r][c] == 1:
+            # 1. 计算 Cost (相邻为 1 的格子数量)
+            cost = 0
+            for dr in [-1, 0, 1]: # delta row
+                for dc in [-1, 0, 1]: # delta column
+                    if dr == 0 and dc == 0:
+                        continue
+                    nr, nc = r + dr, c + dc # new row, new column
+                    if 0 <= nr < State.size and 0 <= nc < State.size:
+                        if self.grid[nr][nc] == 1:
+                            cost += 1
 
-        # 2. 判断是否是 Hinger 以计算 Bonus
-        current_regions = self.numRegions()
-        self.grid[r][c] = 0  # 实际执行移除
-        new_regions = self.numRegions()
+            # 2. 判断是否是 Hinger 以计算 Bonus
+            current_regions = self.numRegions()
+            self.grid[r][c] = 0  # 实际执行移除
+            new_regions = self.numRegions()
 
-        bonus = 100 if new_regions > current_regions else 0
+            bonus = 100 if new_regions > current_regions else 0
 
-        return cost, bonus
+            return cost, bonus
+
+        # 如果位置无效或者该格子已经是 0，不执行操作，返回 (0, 0)
+        return 0, 0
 
     def successors(self):
         """
         生成器方法：利用 yield 返回所有只需一步就能到达的合法状态
         返回格式为：(执行的字母动作, 产生的新 State 对象)
         """
+        letters = ["ABCDE", "FGHIJ", "KLMNO", "PQRST", "UVWXY"]
         for r in range(State.size):
             for c in range(State.size):
                 if self.grid[r][c] == 1:
-                    action = chr(ord('A') + r * State.size + c)
+                    action = letters[r][c]
                     new_state = State(self.grid)  # 重新初始化一个独立深拷贝的状态
                     new_state.move(action)  # 在新状态中落子
                     yield action, new_state
+                    # print(f"生成 successor: 动作 {action} -> 新状态:\n{new_state}\n") # 调试输出
 
 
 def tester():

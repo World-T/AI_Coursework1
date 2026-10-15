@@ -1,10 +1,15 @@
-# Group:
-# Student IDs:
-# CMP-6058A-26-SEM1-A
-# LI Baohong：100564842
-# YONG Zian：100567845
-# SUN Bomin：100567853
-# DING Sibo：100565862
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+Hinger Project
+Coursework 001 for: CMP-6058A Artificial Intelligence
+
+Includes an Agent class for Task 2
+
+@author: [Group Number] (100564842, 100567845, 100567853, and 100565862)
+@date:   15/10/2026
+
+"""
 
 import math
 from a1_state import State  # 导入刚才写好的状态类
@@ -26,11 +31,12 @@ class Agent:
 
     def get_possible_actions(self, state):
         """辅助方法：获取当前棋盘上所有值为 1 的格子的坐标字母 (A-Y)"""
+        letters = ["ABCDE", "FGHIJ", "KLMNO", "PQRST", "UVWXY"]
         actions = []
         for r in range(State.size):
             for c in range(State.size):
                 if state.grid[r][c] == 1:
-                    actions.append(chr(ord('A') + r * State.size + c))
+                    actions.append(letters[r][c])
         return actions
 
     def evaluate(self, state):
