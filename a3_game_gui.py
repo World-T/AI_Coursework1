@@ -93,6 +93,44 @@ HAND_CONNECTIONS = [
 ]
 
 
+def safe_load_font(font_names, size, bold=False):
+    """
+    跨平台安全字体加载器：
+    避免部分 Windows 电脑注册表存在损坏键值时 pygame.font.SysFont 抛出 
+    TypeError: expected str, bytes or os.PathLike object, not int
+    """
+    # 1. 优先尝试直接加载 Windows 常见中英文字体物理路径（无需遍历注册表）
+    if os.name == 'nt':
+        win_dir = os.environ.get("WINDIR", r"C:\Windows")
+        candidates = [
+            "msyh.ttc", "msyhbd.ttc" if bold else "msyh.ttc",
+            "simhei.ttf", "arial.ttf", "simsun.ttc"
+        ]
+        for fn in candidates:
+            fp = os.path.join(win_dir, "Fonts", fn)
+            if os.path.exists(fp):
+                try:
+                    f = pygame.font.Font(fp, size)
+                    f.set_bold(bold)
+                    return f
+                except Exception:
+                    pass
+
+    # 2. 尝试标准系统字体扫描 SysFont
+    try:
+        return pygame.font.SysFont(font_names, size, bold=bold)
+    except Exception:
+        pass
+
+    # 3. 终极保底：Pygame 内置默认字体
+    try:
+        f = pygame.font.Font(None, size)
+        f.set_bold(bold)
+        return f
+    except Exception:
+        return None
+
+
 class HingerGameGUI:
     def __init__(self):
         pygame.init()
@@ -309,12 +347,12 @@ class HingerGameGUI:
         scale = max(0.80, min(scale, 1.80))
         self.scale = scale
 
-        # 动态字体缩放
-        self.font_title = pygame.font.SysFont("microsoftyahei,simhei,arial", int(26 * scale), bold=True)
-        self.font_sub = pygame.font.SysFont("microsoftyahei,simhei,arial", int(19 * scale), bold=True)
-        self.font_chip = pygame.font.SysFont("arial,trebuchetms", int(25 * scale), bold=True)
-        self.font_text = pygame.font.SysFont("microsoftyahei,simhei,arial", int(15 * scale))
-        self.font_huge = pygame.font.SysFont("microsoftyahei,simhei,arial", int(40 * scale), bold=True)
+        # 动态字体缩放 (使用安全加载器，防止 Windows 字体注册表损坏导致 SysFont TypeError 崩溃)
+        self.font_title = safe_load_font("microsoftyahei,simhei,arial", int(26 * scale), bold=True)
+        self.font_sub = safe_load_font("microsoftyahei,simhei,arial", int(19 * scale), bold=True)
+        self.font_chip = safe_load_font("arial,trebuchetms", int(25 * scale), bold=True)
+        self.font_text = safe_load_font("microsoftyahei,simhei,arial", int(15 * scale))
+        self.font_huge = safe_load_font("microsoftyahei,simhei,arial", int(40 * scale), bold=True)
 
         # 顶部返回与暂停导航按钮 (固定在右上角)
         btn_w = int(160 * scale)
