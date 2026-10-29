@@ -196,7 +196,7 @@ def run_experiment():
     plt.grid(True, linestyle=':', alpha=0.6)
     plt.legend()
     plt.tight_layout()
-    plt.savefig("hyperparam_tuning_knn.png", dpi=200)
+    plt.savefig(os.path.join(FIGURES_DIR, "hyperparam_tuning_knn.png"), dpi=200)
     plt.close()
 
     # -------------------------------------------------------------
@@ -250,7 +250,7 @@ def run_experiment():
     plt.grid(True, linestyle=':', alpha=0.6)
     plt.legend()
     plt.tight_layout()
-    plt.savefig("hyperparam_tuning_dt.png", dpi=200)
+    plt.savefig(os.path.join(FIGURES_DIR, "hyperparam_tuning_dt.png"), dpi=200)
     plt.close()
 
     # -------------------------------------------------------------
@@ -302,7 +302,7 @@ def run_experiment():
     plt.grid(True, linestyle=':', alpha=0.6)
     plt.legend()
     plt.tight_layout()
-    plt.savefig("hyperparam_tuning_svm.png", dpi=200)
+    plt.savefig(os.path.join(FIGURES_DIR, "hyperparam_tuning_svm.png"), dpi=200)
     plt.close()
 
     # -------------------------------------------------------------
@@ -339,7 +339,7 @@ def run_experiment():
     plt.legend()
     plt.grid(axis='y', linestyle=':', alpha=0.6)
     plt.tight_layout()
-    plt.savefig("model_comparison_bar.png", dpi=200)
+    plt.savefig(os.path.join(FIGURES_DIR, "model_comparison_bar.png"), dpi=200)
     plt.close()
 
     # 确定最佳模型并保存
@@ -381,7 +381,7 @@ def run_experiment():
                         ha="center", va="center",
                         color="white" if val > thresh else "black", fontsize=9)
     plt.tight_layout()
-    plt.savefig("confusion_matrix_best_model.png", dpi=200)
+    plt.savefig(os.path.join(FIGURES_DIR, "confusion_matrix_best_model.png"), dpi=200)
     plt.close()
 
     # 保存最佳模型为 pkl 供 Task 8 调用

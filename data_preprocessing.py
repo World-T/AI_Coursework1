@@ -38,6 +38,8 @@ plt.rcParams['axes.unicode_minus'] = False
 
 INPUT_CSV = "asl_features.csv"
 OUTPUT_CLEANED_CSV = "asl_features_cleaned.csv"
+FIGURES_DIR = "figures"
+os.makedirs(FIGURES_DIR, exist_ok=True)
 
 
 def load_raw_data(filepath=INPUT_CSV):
@@ -76,7 +78,7 @@ def perform_eda_and_plots(df):
         plt.text(bar.get_x() + bar.get_width() / 2., h + 0.5, f'{int(h)}', ha='center', va='bottom', fontsize=9)
     
     plt.tight_layout()
-    plt.savefig("eda_class_distribution.png", dpi=200)
+    plt.savefig(os.path.join(FIGURES_DIR, "eda_class_distribution.png"), dpi=200)
     plt.close()
     print("  [OK] 类别分布柱状图已保存: eda_class_distribution.png")
 
@@ -171,7 +173,7 @@ def perform_feature_engineering_and_pca(norm_df):
     plt.legend(bbox_to_anchor=(1.02, 1), loc='upper left', ncol=2, fontsize=9)
     plt.grid(True, linestyle=':', alpha=0.5)
     plt.tight_layout()
-    plt.savefig("pca_asl_clusters.png", dpi=200)
+    plt.savefig(os.path.join(FIGURES_DIR, "pca_asl_clusters.png"), dpi=200)
     plt.close()
     print("  [[OK]] PCA 聚类分布散点图已保存: pca_asl_clusters.png")
 

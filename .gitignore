@@ -1,0 +1,37 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# IDE and Editor files
+.idea/
+.vscode/
+*.sublime-project
+*.sublime-workspace
+
+# Environment
+env/
+venv/
+ENV/
+
+# OS generated files
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Temporary logs & game match history
+MatchHistory_*.txt
+*.log
+*.tmp
+
+# Large video sources (raw recording files) & scratch tools
+*.mp4
+*.avi
+*.mov
+截屏脚本/
+
+# Member raw slices (optional, keep only dataset)
+/A/
+/B/
+/C/
+/D/
