@@ -8,7 +8,7 @@ Task 5: Google MediaPipe 21 Hand Landmarks Feature Extractor
 批量遍历 dataset 文件夹下的手势图片，调用 MediaPipe 提取 21 个 3D 关节坐标 (63 维)，
 并将特征矩阵保存为 asl_features.csv 供 Task 6 和 Task 7 训练使用。
 
-@author: [Group Number] (100564842, 100567845, 100567853, and 100565862)
+@author: Group C01 (100564842, 100567845, 100567853, and 100565862)
 @date:   20/10/2026
 
 """

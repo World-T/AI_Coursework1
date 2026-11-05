@@ -6,7 +6,7 @@ Coursework 001 for: CMP-6058A Artificial Intelligence
 
 Includes an Agent class for Task 2
 
-@author: [Group Number] (100564842, 100567845, 100567853, and 100565862)
+@author: Group C01 (100564842, 100567845, 100567853, and 100565862)
 @date:   15/10/2026
 
 """
@@ -16,7 +16,7 @@ from a1_state import State  # 导入刚才写好的状态类
 
 
 class Agent:
-    def __init__(self, name="A9"):
+    def __init__(self, name="C01"):
         """
         2.1) 初始设置：接收 agent 的名字，默认为组号。
         包含作业要求的两个策略模式。

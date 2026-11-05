@@ -14,7 +14,7 @@ Task 6: Data Cleaning, Preprocessing and Feature Engineering
 4. 特征工程与降维可视化: PCA 聚类降维可视化，导出特征相关性
 5. 保存清洗后的高质量特征矩阵 asl_features_cleaned.csv 供 Task 7 模型训练
 
-@author: [Group Number] (100564842, 100567845, 100567853, and 100565862)
+@author: Group C01 (100564842, 100567845, 100567853, and 100565862)
 @date:   21/10/2026
 """
 

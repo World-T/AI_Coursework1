@@ -16,7 +16,7 @@ Task 3 & 8 Higher: Interactive Pygame Graphical User Interface (GUI) with ASL Ge
 - 后台独立线程异步执行 AI 运算与视觉推理，保证 60 FPS 渲染绝无卡顿
 - 对战历史回放记录 MatchHistory 自动导出
 
-@author: [Group Number] (100564842, 100567845, 100567853, and 100565862)
+@author: Group C01 (100564842, 100567845, 100567853, and 100565862)
 @date:   21/10/2026 
 """
 

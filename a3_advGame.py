@@ -15,7 +15,7 @@ Task 8: Deploying the Trained Classifiers in a Human-Computer Interface (HCI)
 5. 输入驻留内存的模型预测出 ASL 字母 (A-Z)，自动映射为 Hinger 棋盘对应格子落子 (或特殊动作 Z)
 6. 严格执行 Section 3.3 非法移动判决
 
-@author: [Group Number] (100564842, 100567845, 100567853, and 100565862)
+@author: Group C01 (100564842, 100567845, 100567853, and 100565862)
 @date:   21/10/2026
 """
 
@@ -298,13 +298,13 @@ def play(state, agentA, agentB):
         # ---------------- 获取玩家动作 ----------------
         if curr['agent'] is None:
             # 人类玩家回合: 通过手势识别系统获取动作
-            print(f"\n👉 轮到人类玩家 {curr['name']} 了 (当前得分: {curr['score']})")
+            print(f"\n>> 轮到人类玩家 {curr['name']} 了 (当前得分: {curr['score']})")
             action = get_move(recognizer, state)
             if action is None:
                 action = 'INVALID'
         else:
             # 智能 AI 回合
-            print(f"\n🤖 AI {curr['name']} 正在思考最佳下子... (当前得分: {curr['score']})")
+            print(f"\n* AI {curr['name']} 正在思考最佳下子... (当前得分: {curr['score']})")
             time.sleep(0.8)
             action = curr['agent'].next_move(state)
             if action is None:
@@ -320,7 +320,7 @@ def play(state, agentA, agentB):
 
         # 2. Z 认输动作
         if action == 'Z':
-            print(f"\n🏳️ {curr['name']} 选择了 Z 动作，宣布认输！")
+            print(f"\n*️ {curr['name']} 选择了 Z 动作，宣布认输！")
             print(f"获胜者是: {opp['name']} (最终得分: {opp['score']})")
             return (opp['score'], opp['name'])
 
@@ -345,13 +345,13 @@ def play(state, agentA, agentB):
     print(f"  {players['B']['name']}: {score_b} 分")
 
     if score_a > score_b:
-        print(f"🎉 获胜者是: {players['A']['name']}！")
+        print(f"[*] 获胜者是: {players['A']['name']}！")
         return (score_a, players['A']['name'])
     elif score_b > score_a:
-        print(f"🎉 获胜者是: {players['B']['name']}！")
+        print(f"[*] 获胜者是: {players['B']['name']}！")
         return (score_b, players['B']['name'])
     else:
-        print("🤝 势均力敌，本局握手言和 (平局)！")
+        print("[=] 势均力敌，本局握手言和 (平局)！")
         return None
 
 
@@ -390,9 +390,32 @@ def tester():
 
 
 if __name__ == "__main__":
-    # 直接运行且未带参数时执行测试
-    if len(sys.argv) > 1 and sys.argv[1] == "--play":
-        # 启动一局 人类手势 vs 智能 AI
+    print("\n" + "=" * 55)
+    print("      UEA CMP-6058A AI Coursework 1 - Task 8 HCI")
+    print("           Hinger ASL 手势视觉交互系统")
+    print("=" * 55)
+    print("请选择运行模式:")
+    print("  [1] 启动人机手势对弈 (Human ASL HCI vs AI Agent)")
+    print("  [2] 运行 Task 8 自动化单元测试 (Automated Tester)")
+    print("=" * 55)
+
+    mode = "1"
+    if len(sys.argv) > 1:
+        if sys.argv[1] == "--test":
+            mode = "2"
+        elif sys.argv[1] == "--play":
+            mode = "1"
+    else:
+        try:
+            choice = input("请输入选项 (1/2, 直接回车默认 1): ").strip()
+            if choice in ["1", "2"]:
+                mode = choice
+        except (EOFError, KeyboardInterrupt):
+            mode = "2"
+
+    if mode == "2":
+        tester()
+    else:
         initial_grid = [
             [1, 1, 0, 0, 1],
             [1, 1, 0, 0, 0],
@@ -401,7 +424,5 @@ if __name__ == "__main__":
             [0, 0, 0, 0, 1]
         ]
         game_state = State(initial_grid)
-        ai_agent = Agent("HingerMaster_AI", modes=['alphabeta', 'minimax'])
+        ai_agent = Agent("C01_AI")
         play(game_state, agentA=None, agentB=ai_agent)
-    else:
-        tester()

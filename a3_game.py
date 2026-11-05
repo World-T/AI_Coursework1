@@ -6,7 +6,7 @@ Coursework 001 for: CMP-6058A Artificial Intelligence
 
 Includes gameplay loop and play function for Task 3
 
-@author: [Group Number] (100564842, 100567845, 100567853, and 100565862)
+@author: Group C01 (100564842, 100567845, 100567853, and 100565862)
 @date:   15/10/2026
 
 """

@@ -2,7 +2,7 @@
 
 **School of Computing Sciences, University of East Anglia (UEA)**  
 **Module:** CMP-6058A / CMP-5058A / CMP-7058A Artificial Intelligence  
-**Team / Group:** Group 4 (Student IDs: `100564842`, `100567845`, `100567853`, `100565862`)  
+**Team / Group:** Group C01 (Student IDs: `100564842`, `100567845`, `100567853`, `100565862`)  
 **GitHub Repository:** [https://github.com/World-T/AI_Coursework1](https://github.com/World-T/AI_Coursework1)
 
 ---
@@ -228,7 +228,7 @@ All analytical plots are saved in `figures/`:
 ## 👥 Authors & Academic Declaration
 
 **University of East Anglia | CMP-6058A / CMP-5058A Artificial Intelligence**  
-**Group 4:**
+**Group C01:**
 - Student ID: `100564842`
 - Student ID: `100567845`
 - Student ID: `100567853`

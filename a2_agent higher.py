@@ -8,7 +8,7 @@ Task 2 Higher: Advanced Agent with Monte Carlo Tree Search (MCTS)
 在原版 Agent 基础上拓展了蒙特卡洛树搜索（MCTS）策略。
 支持三种博弈策略模式：'minimax', 'alphabeta', 'mcts'。
 
-@author: [Group Number] (100564842, 100567845, 100567853, and 100565862)
+@author: Group C01 (100564842, 100567845, 100567853, and 100565862)
 @date:   21/10/2026
 
 """
@@ -63,7 +63,7 @@ class MCTSNode:
 
 
 class Agent:
-    def __init__(self, name="A9"):
+    def __init__(self, name="C01"):
         """
         2.1) 构造函数：包含 minimax, alphabeta 以及进阶的 mcts 策略。
         """

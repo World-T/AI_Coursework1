@@ -25,7 +25,7 @@ Task 7: Supervised Classifiers Training, Hyperparameter Optimisation & Evaluatio
    - confusion_matrix_best_model.png (26 字母测试集混淆矩阵热力图)
 6. 导出最优模型: 保存为 best_model.pkl 供 Task 8 实时游戏界面调用
 
-@author: [Group Number] (100564842, 100567845, 100567853, and 100565862)
+@author: Group C01 (100564842, 100567845, 100567853, and 100565862)
 @date:   21/10/2026
 """
 

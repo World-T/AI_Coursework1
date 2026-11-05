@@ -8,7 +8,7 @@ Task 7: Pure Scratch k-NN Classifier (Strictly Python Standard Built-in Librarie
 严格仅使用 Python 原生内置标准库从零编写的 k-NN 算法，严禁使用任何第三方机器学习库。
 兼容 scikit-learn 标准接口规范 (fit, predict, score)。
 
-@author: [Group Number] (100564842, 100567845, 100567853, and 100565862)
+@author: Group C01 (100564842, 100567845, 100567853, and 100565862)
 @date:   20/10/2026
 
 """
