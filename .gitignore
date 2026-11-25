@@ -21,5 +21,6 @@ desktop.ini
 
 # Temporary logs & game match history
 MatchHistory_*.txt
+match_history/
 *.log
 *.tmp

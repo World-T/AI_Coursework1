@@ -119,14 +119,26 @@ class GestureMoveRecognizer:
 
     def get_move_from_image(self, image_path):
         """
-        从磁盘测试图片中读取手势并返回落子字母
+        从磁盘测试图片中读取手势并返回落子字母 (支持包含中文、空格的任意路径)
         """
+        image_path = image_path.strip('"\' ')
         if not os.path.exists(image_path):
             print(f"[!] 找不到图片文件: {image_path}")
             return None
 
         try:
-            mp_img = mp.Image.create_from_file(image_path)
+            # 解决 Windows 路径中包含中文字符 (如 UEA相关) 时 MediaPipe C++ create_from_file 报错的问题
+            if HAS_CV2:
+                img_bytes = np.fromfile(image_path, dtype=np.uint8)
+                bgr = cv2.imdecode(img_bytes, cv2.IMREAD_COLOR)
+                if bgr is None:
+                    print(f"[!] 无法解码图片内容: {image_path}")
+                    return None
+                rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
+                mp_img = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
+            else:
+                mp_img = mp.Image.create_from_file(image_path)
+
             feat, msg = self.extract_and_normalize(mp_img)
             if feat is None:
                 print(f"[!] 识别失败: {msg}")
@@ -222,39 +234,45 @@ def get_move(recognizer, state):
     if not choice:
         choice = "1"
 
-    if choice == "1":
-        img_path = input("请输入图片相对或绝对路径 (直接回车随机挑选测试图片): ").strip()
-        if not img_path:
-            # 自动挑选一个当前棋盘存在有效格子的样本
-            import glob, random
-            active_letters = []
-            letters = ["ABCDE", "FGHIJ", "KLMNO", "PQRST", "UVWXY"]
-            for r in range(5):
-                for c in range(5):
-                    if state.grid[r][c] == 1:
-                        active_letters.append(letters[r][c])
-            target_l = random.choice(active_letters) if active_letters else 'A'
-            cand_files = glob.glob(f"dataset/{target_l}/*.jpg")
-            if cand_files:
-                img_path = random.choice(cand_files)
-                print(f"  -> 自动匹配棋盘活动格字母【{target_l}】测试图片: {img_path}")
-            else:
-                img_path = "dataset/A/100564842_A_1.jpg"
+    while True:
+        if choice == "1":
+            img_path = input("请输入图片相对或绝对路径 (直接回车随机挑选测试图片): ").strip().strip('"\' ')
+            if not img_path:
+                # 自动挑选一个当前棋盘存在有效格子的样本
+                import glob, random
+                active_letters = []
+                letters = ["ABCDE", "FGHIJ", "KLMNO", "PQRST", "UVWXY"]
+                for r in range(5):
+                    for c in range(5):
+                        if state.grid[r][c] == 1:
+                            active_letters.append(letters[r][c])
+                target_l = random.choice(active_letters) if active_letters else 'A'
+                cand_files = glob.glob(f"dataset/{target_l}/*.jpg")
+                if cand_files:
+                    img_path = random.choice(cand_files)
+                    print(f"  -> 自动匹配棋盘活动格字母【{target_l}】测试图片: {img_path}")
+                else:
+                    img_path = "dataset/A/100564842_A_1.jpg"
 
-        letter = recognizer.get_move_from_image(img_path)
-        return letter
+            letter = recognizer.get_move_from_image(img_path)
+            if letter is not None:
+                return letter
+            print("[!] 读取或识别失败，请重新选择输入方式。")
+            choice = input("请重新输入选项 (1 图片 / 2 摄像头 / 3 键盘): ").strip()
 
-    elif choice == "2":
-        letter = recognizer.get_move_from_camera()
-        return letter
+        elif choice == "2":
+            letter = recognizer.get_move_from_camera()
+            if letter is not None:
+                return letter
+            print("[!] 摄像头未能获取有效手势，请重新选择输入方式。")
+            choice = input("请重新输入选项 (1 图片 / 2 摄像头 / 3 键盘): ").strip()
 
-    elif choice == "3":
-        letter = input("请输入落子字母 (A-Y) 或 Z: ").strip().upper()
-        return letter
-
-    else:
-        print("[!] 无效选项，默认转为键盘输入")
-        return input("请输入落子字母 (A-Y) 或 Z: ").strip().upper()
+        elif choice == "3":
+            letter = input("请输入落子字母 (A-Y) 或 Z: ").strip().upper()
+            if letter:
+                return letter
+        else:
+            choice = input("请输入有效选项 (1 图片 / 2 摄像头 / 3 键盘): ").strip()
 
 
 def play(state, agentA, agentB):

@@ -28,8 +28,7 @@ This repository contains the complete implementation for **AI Coursework 1**, di
 ```text
 AI_Coursework1/
 ├── a1_state.py                   # Task 1: Hinger game board state representation & connectivity
-├── a2_agent.py                   # Task 2: Baseline Minimax and Alpha-Beta pruning AI agent
-├── a2_agent higher.py            # Task 2 (*): Higher-tier MCTS agent with dynamic UCB1 exploration
+├── a2_agent.py                   # Task 2 & 2 (*): Minimax, Alpha-Beta pruning, and MCTS agent (with move ordering)
 ├── a3_game.py                    # Task 3: Core game referee loop and match engine
 ├── a3_advGame.py                 # Task 8: Official HCI interface deploying trained model via get_move()
 ├── a3_game_gui.py                # Task 3 & 8 (*): Advanced interactive Pygame GUI with live ASL webcam control
@@ -119,13 +118,9 @@ python a1_state.py
 ```
 
 #### Task 2: AI Agents (Minimax, Alpha-Beta, MCTS)
-- Run baseline Minimax and Alpha-Beta agent demonstrations:
+- Run AI agent performance benchmark comparing Minimax, Alpha-Beta Pruning, and MCTS:
   ```bash
   python a2_agent.py
-  ```
-- Run advanced Monte Carlo Tree Search (MCTS) tournament agent:
-  ```bash
-  python "a2_agent higher.py"
   ```
 
 #### Task 3: Match Engine & Interactive GUI

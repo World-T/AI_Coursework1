@@ -16,7 +16,7 @@ Task 3 & 8 Higher: Interactive Pygame Graphical User Interface (GUI) with ASL Ge
 - 后台独立线程异步执行 AI 运算与视觉推理，保证 60 FPS 渲染绝无卡顿
 - 对战历史回放记录 MatchHistory 自动导出
 
-@author: Group C01 (100564842, 100567845, 100567853, and 100565862)
+@author: Group C01 (100564842, 100567845, 100567853, and 100565862) 
 @date:   21/10/2026 
 """
 
@@ -56,13 +56,8 @@ except ImportError:
     mp = None
     HAS_MEDIAPIPE = False
 
-# 优先导入高阶 MCTS Agent，若不存在则回退至标准 Agent
-try:
-    import importlib
-    higher_agent_mod = importlib.import_module("a2_agent higher")
-    Agent = higher_agent_mod.Agent
-except Exception:
-    from a2_agent import Agent
+# 导入博弈智能体 Agent (已集成 Minimax, Alpha-Beta, 以及 MCTS)
+from a2_agent import Agent
 
 # ==================== 全局视觉与色彩配置 ====================
 SCREEN_WIDTH = 1600
@@ -668,8 +663,10 @@ class HingerGameGUI:
             self.dwell_letter = None
 
     def _save_history_to_file(self):
-        """将对战复盘记录保存为文本文件"""
-        fn = f"MatchHistory_{int(time.time())}.txt"
+        """将对战复盘记录保存为文本文件至 match_history 文件夹"""
+        history_dir = "match_history"
+        os.makedirs(history_dir, exist_ok=True)
+        fn = os.path.join(history_dir, f"MatchHistory_{int(time.time())}.txt")
         with open(fn, 'w', encoding='utf-8') as f:
             f.write('\n'.join(self.history_log))
             if self.winner_info:
@@ -1022,7 +1019,7 @@ class HingerGameGUI:
         t3 = self.font_sub.render(f"判决原因: {reason}", True, COLOR_TEXT_MUTED)
         self.screen.blit(t3, (box.centerx - t3.get_width() // 2, box.y + 175))
 
-        t4 = self.font_text.render("对局复盘日志 MatchHistory 已自动导出至当前目录！", True, COLOR_PRIMARY)
+        t4 = self.font_text.render("对局复盘日志 MatchHistory 已自动导出至 match_history/ 目录！", True, COLOR_PRIMARY)
         self.screen.blit(t4, (box.centerx - t4.get_width() // 2, box.y + 230))
 
         t5 = self.font_sub.render("按 [R] 重新开局  |  按 [ESC] 返回主菜单", True, (255, 255, 255))
