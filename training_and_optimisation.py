@@ -54,6 +54,8 @@ if sys.stdout.encoding and sys.stdout.encoding.lower() != 'utf-8':
 
 INPUT_CLEANED_CSV = "asl_features_cleaned.csv"
 MODEL_SAVE_PATH = "best_model.pkl"
+FIGURES_DIR = "figures"
+os.makedirs(FIGURES_DIR, exist_ok=True)
 
 
 def load_dataset():
@@ -95,9 +97,10 @@ def cross_validate_custom_knn(X_train, y_train, k_values, metrics, n_splits=5):
 
 def evaluate_classifier(model, X_train, y_train, X_test, y_test, classes, is_scratch_knn=False):
     """
-    计算模型的各项综合评估指标: Accuracy, Sensitivity (Macro Recall), ROC AUC
+    计算模型的各项综合评估指标: Entire Training Set Accuracy, Test Accuracy, Sensitivity (Macro Recall), ROC AUC
     """
     if is_scratch_knn:
+        train_acc = model.score(X_train, y_train)
         preds = model.predict(X_test)
         acc = model.score(X_test, y_test)
         sens = recall_score(y_test, preds, average='macro', zero_division=0)
@@ -109,6 +112,7 @@ def evaluate_classifier(model, X_train, y_train, X_test, y_test, classes, is_scr
         except Exception:
             auc = 0.0
     else:
+        train_acc = accuracy_score(y_train, model.predict(X_train))
         preds = model.predict(X_test)
         acc = accuracy_score(y_test, preds)
         sens = recall_score(y_test, preds, average='macro', zero_division=0)
@@ -131,6 +135,7 @@ def evaluate_classifier(model, X_train, y_train, X_test, y_test, classes, is_scr
             auc = 0.0
 
     return {
+        "train_accuracy": train_acc,
         "accuracy": acc,
         "sensitivity": sens,
         "roc_auc": auc,
@@ -156,16 +161,17 @@ def run_experiment():
     # 模型 1: 原生手写 k-NN (knn.py)
     # -------------------------------------------------------------
     print("\n------------------- [模型 1: Scratch k-NN] -------------------")
-    # 默认配置基准 (Baseline: k=3, euclidean)
-    knn_default = KNN(n_neighbors=3, metric='euclidean')
-    knn_default.fit(X_train, y_train)
-    knn_default_eval = evaluate_classifier(knn_default, X_train, y_train, X_test, y_test, classes, is_scratch_knn=True)
-    print(f"  k-NN Baseline (k=3, Euclidean) 测试集准确率: {knn_default_eval['accuracy']:.2%}")
-
     # 5 折交叉验证调优 (k ∈ [1, 3, 5, 7, 9], metric ∈ ['euclidean', 'manhattan'])
     k_candidates = [1, 3, 5, 7, 9]
     metric_candidates = ['euclidean', 'manhattan']
     knn_cv_results = cross_validate_custom_knn(X_train, y_train, k_candidates, metric_candidates, n_splits=5)
+
+    # 默认配置基准 (Baseline: k=3, euclidean) - 报告 5折CV、全训练集与测试集表现 (Task 7c/7d/7f)
+    knn_default_cv_acc = knn_cv_results['euclidean'][k_candidates.index(3)]
+    knn_default = KNN(n_neighbors=3, metric='euclidean')
+    knn_default.fit(X_train, y_train)
+    knn_default_eval = evaluate_classifier(knn_default, X_train, y_train, X_test, y_test, classes, is_scratch_knn=True)
+    print(f"  k-NN Baseline (k=3, Euclidean) -> 5折CV: {knn_default_cv_acc:.2%}, 全训练集: {knn_default_eval['train_accuracy']:.2%}, 测试集: {knn_default_eval['accuracy']:.2%}")
 
     # 寻找最佳参数
     best_knn_acc = -1
@@ -179,11 +185,11 @@ def run_experiment():
 
     print(f"  [OK] k-NN 最佳超参数: k={best_knn_params[0]}, 距离度量={best_knn_params[1]} (5折CV准确率: {best_knn_acc:.2%})")
 
-    # 使用最佳超参数重训练
+    # 使用最佳超参数在全训练集重训练 (Task 7d & 7f)
     knn_best = KNN(n_neighbors=best_knn_params[0], metric=best_knn_params[1])
     knn_best.fit(X_train, y_train)
     knn_best_eval = evaluate_classifier(knn_best, X_train, y_train, X_test, y_test, classes, is_scratch_knn=True)
-    print(f"  [OK] k-NN 优化后测试集表现 -> Accuracy: {knn_best_eval['accuracy']:.2%}, Sensitivity: {knn_best_eval['sensitivity']:.2%}")
+    print(f"  [OK] k-NN 重训后表现 -> 全训练集: {knn_best_eval['train_accuracy']:.2%}, 测试集 Accuracy: {knn_best_eval['accuracy']:.2%}, Sensitivity: {knn_best_eval['sensitivity']:.2%}")
 
     # 绘制 k-NN 调优曲线图
     plt.figure(figsize=(8, 5))
@@ -203,16 +209,24 @@ def run_experiment():
     # 模型 2: 决策树 (DecisionTreeClassifier)
     # -------------------------------------------------------------
     print("\n------------------- [模型 2: Decision Tree] -------------------")
-    # 默认配置基准 (Baseline: max_depth=None, min_samples_split=2)
+    skf = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
+
+    # 默认配置基准 (Baseline: max_depth=None, min_samples_split=2) 的 5折CV 与重训评估 (Task 7c/7d)
+    dt_default_cv_scores = []
+    for train_idx, val_idx in skf.split(X_train, y_train):
+        clf_def = DecisionTreeClassifier(random_state=42)
+        clf_def.fit(X_train[train_idx], y_train[train_idx])
+        dt_default_cv_scores.append(clf_def.score(X_train[val_idx], y_train[val_idx]))
+    dt_default_cv_acc = float(np.mean(dt_default_cv_scores))
+
     dt_default = DecisionTreeClassifier(random_state=42)
     dt_default.fit(X_train, y_train)
     dt_default_eval = evaluate_classifier(dt_default, X_train, y_train, X_test, y_test, classes)
-    print(f"  Decision Tree Baseline (Default) 测试集准确率: {dt_default_eval['accuracy']:.2%}")
+    print(f"  Decision Tree Baseline (Default) -> 5折CV: {dt_default_cv_acc:.2%}, 全训练集: {dt_default_eval['train_accuracy']:.2%}, 测试集: {dt_default_eval['accuracy']:.2%}")
 
     # 5 折交叉验证调优 (max_depth, min_samples_split)
     depth_candidates = [5, 8, 12, 16, 20, 25]
     split_candidates = [2, 5, 10]
-    skf = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
 
     best_dt_acc = -1
     best_dt_params = (None, 2)
@@ -233,11 +247,11 @@ def run_experiment():
 
     print(f"  [OK] Decision Tree 最佳超参数: max_depth={best_dt_params[0]}, min_samples_split={best_dt_params[1]} (5折CV准确率: {best_dt_acc:.2%})")
 
-    # 使用最佳参数重训练
+    # 使用最佳参数在全训练集重训练 (Task 7d & 7f)
     dt_best = DecisionTreeClassifier(max_depth=best_dt_params[0], min_samples_split=best_dt_params[1], random_state=42)
     dt_best.fit(X_train, y_train)
     dt_best_eval = evaluate_classifier(dt_best, X_train, y_train, X_test, y_test, classes)
-    print(f"  [OK] Decision Tree 优化后测试集表现 -> Accuracy: {dt_best_eval['accuracy']:.2%}, Sensitivity: {dt_best_eval['sensitivity']:.2%}, ROC AUC: {dt_best_eval['roc_auc']:.4f}")
+    print(f"  [OK] Decision Tree 重训后表现 -> 全训练集: {dt_best_eval['train_accuracy']:.2%}, 测试集 Accuracy: {dt_best_eval['accuracy']:.2%}, Sensitivity: {dt_best_eval['sensitivity']:.2%}, ROC AUC: {dt_best_eval['roc_auc']:.4f}")
 
     # 绘制决策树调优曲线图
     plt.figure(figsize=(8, 5))
@@ -257,12 +271,6 @@ def run_experiment():
     # 模型 3: 支持向量机 (SVC / Support Vector Classifier)
     # -------------------------------------------------------------
     print("\n------------------- [模型 3: Support Vector Machine (SVC)] -------------------")
-    # 默认配置基准 (Baseline: C=1.0, kernel='rbf', gamma='scale')
-    svm_default = SVC(C=1.0, kernel='rbf', gamma='scale', probability=True, random_state=42)
-    svm_default.fit(X_train, y_train)
-    svm_default_eval = evaluate_classifier(svm_default, X_train, y_train, X_test, y_test, classes)
-    print(f"  SVM Baseline (C=1.0, RBF) 测试集准确率: {svm_default_eval['accuracy']:.2%}")
-
     # 5 折交叉验证调优 (C ∈ [0.5, 1, 5, 10, 20], gamma ∈ ['scale', 0.05, 0.1])
     c_candidates = [0.5, 1.0, 5.0, 10.0, 20.0]
     gamma_candidates = ['scale', 0.05, 0.1]
@@ -283,13 +291,20 @@ def run_experiment():
                 best_svm_acc = m_acc
                 best_svm_params = (c, g)
 
+    # 默认配置基准 (Baseline: C=1.0, kernel='rbf', gamma='scale') 的 5折CV 与重训评估 (Task 7c/7d)
+    svm_default_cv_acc = svm_results['scale'][c_candidates.index(1.0)]
+    svm_default = SVC(C=1.0, kernel='rbf', gamma='scale', probability=True, random_state=42)
+    svm_default.fit(X_train, y_train)
+    svm_default_eval = evaluate_classifier(svm_default, X_train, y_train, X_test, y_test, classes)
+    print(f"  SVM Baseline (C=1.0, RBF, scale) -> 5折CV: {svm_default_cv_acc:.2%}, 全训练集: {svm_default_eval['train_accuracy']:.2%}, 测试集: {svm_default_eval['accuracy']:.2%}")
+
     print(f"  [OK] SVM 最佳超参数: C={best_svm_params[0]}, gamma={best_svm_params[1]} (5折CV准确率: {best_svm_acc:.2%})")
 
-    # 使用最佳超参数重训练 (开启 probability=True 供 Task 8 置信度判决)
+    # 使用最佳超参数在全训练集重训练 (开启 probability=True 供 Task 8 置信度判决)
     svm_best = SVC(C=best_svm_params[0], kernel='rbf', gamma=best_svm_params[1], probability=True, random_state=42)
     svm_best.fit(X_train, y_train)
     svm_best_eval = evaluate_classifier(svm_best, X_train, y_train, X_test, y_test, classes)
-    print(f"  [OK] SVM 优化后测试集表现 -> Accuracy: {svm_best_eval['accuracy']:.2%}, Sensitivity: {svm_best_eval['sensitivity']:.2%}, ROC AUC: {svm_best_eval['roc_auc']:.4f}")
+    print(f"  [OK] SVM 重训后表现 -> 全训练集: {svm_best_eval['train_accuracy']:.2%}, 测试集 Accuracy: {svm_best_eval['accuracy']:.2%}, Sensitivity: {svm_best_eval['sensitivity']:.2%}, ROC AUC: {svm_best_eval['roc_auc']:.4f}")
 
     # 绘制 SVM 调优曲线图
     plt.figure(figsize=(8, 5))
@@ -306,13 +321,19 @@ def run_experiment():
     plt.close()
 
     # -------------------------------------------------------------
-    # 综合对比与报告图表生成
+    # 综合对比与报告图表生成 (Task 7c, 7d, 7f, 7g)
     # -------------------------------------------------------------
     print("\n------------------- [综合模型性能评估与对比] -------------------")
     comparison_data = {
         "Classifier": ["Scratch k-NN (Default)", "Scratch k-NN (Tuned)",
                        "Decision Tree (Default)", "Decision Tree (Tuned)",
                        "SVM (Default)", "SVM (Tuned)"],
+        "5-Fold CV Acc": [knn_default_cv_acc, best_knn_acc,
+                          dt_default_cv_acc, best_dt_acc,
+                          svm_default_cv_acc, best_svm_acc],
+        "Full Train Acc": [knn_default_eval['train_accuracy'], knn_best_eval['train_accuracy'],
+                           dt_default_eval['train_accuracy'], dt_best_eval['train_accuracy'],
+                           svm_default_eval['train_accuracy'], svm_best_eval['train_accuracy']],
         "Test Accuracy": [knn_default_eval['accuracy'], knn_best_eval['accuracy'],
                           dt_default_eval['accuracy'], dt_best_eval['accuracy'],
                           svm_default_eval['accuracy'], svm_best_eval['accuracy']],
@@ -326,17 +347,18 @@ def run_experiment():
     comp_df = pd.DataFrame(comparison_data)
     print(comp_df.to_string(index=False))
 
-    # 绘制模型对比条形图
-    plt.figure(figsize=(12, 6))
+    # 绘制模型对比条形图 (对比 5-Fold CV、全训练集、测试集准确率)
+    plt.figure(figsize=(13, 6))
     x_indices = np.arange(len(comp_df['Classifier']))
-    width = 0.35
-    plt.bar(x_indices - width/2, comp_df['Test Accuracy'], width, label='Accuracy', color='#3498DB', alpha=0.9)
-    plt.bar(x_indices + width/2, comp_df['Sensitivity (Macro)'], width, label='Sensitivity (Macro)', color='#2ECC71', alpha=0.9)
-    plt.xticks(x_indices, comp_df['Classifier'], rotation=25, ha='right', fontsize=9)
-    plt.ylabel("Score", fontsize=11)
-    plt.ylim(0, 1.1)
-    plt.title("Task 7: Supervised Classifiers Performance Comparison on Test Set", fontsize=13, fontweight='bold')
-    plt.legend()
+    width = 0.25
+    plt.bar(x_indices - width, comp_df['5-Fold CV Acc'], width, label='5-Fold CV Accuracy', color='#F39C12', alpha=0.9)
+    plt.bar(x_indices, comp_df['Full Train Acc'], width, label='Full Training Set Accuracy', color='#2ECC71', alpha=0.9)
+    plt.bar(x_indices + width, comp_df['Test Accuracy'], width, label='Test Set Accuracy', color='#3498DB', alpha=0.9)
+    plt.xticks(x_indices, comp_df['Classifier'], rotation=20, ha='right', fontsize=9)
+    plt.ylabel("Accuracy", fontsize=11)
+    plt.ylim(0.80, 1.03)
+    plt.title("Task 7: Classifiers Comparison (Default vs Tuned | 5-Fold CV, Full Train & Test)", fontsize=12, fontweight='bold')
+    plt.legend(loc='lower right')
     plt.grid(axis='y', linestyle=':', alpha=0.6)
     plt.tight_layout()
     plt.savefig(os.path.join(FIGURES_DIR, "model_comparison_bar.png"), dpi=200)

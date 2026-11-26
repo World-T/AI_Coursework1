@@ -61,6 +61,17 @@ def perform_eda_and_plots(df):
     print("类别分布统计:")
     print(class_counts.to_dict())
 
+    # 特征取值范围分析 (Task 6: describing features range of values)
+    coord_cols = [c for c in df.columns if c != 'label']
+    non_zero_df = df[~(df[coord_cols] == 0.0).all(axis=1)]
+    x_cols = [c for c in coord_cols if c.startswith('x_')]
+    y_cols = [c for c in coord_cols if c.startswith('y_')]
+    z_cols = [c for c in coord_cols if c.startswith('z_')]
+    print("原始有效特征取值范围 (Non-zero raw landmarks):")
+    for axis_name, cols in [('X', x_cols), ('Y', y_cols), ('Z', z_cols)]:
+        vals = non_zero_df[cols].values
+        print(f"  {axis_name} 轴 -> min: {vals.min():.4f}, max: {vals.max():.4f}, mean: {vals.mean():.4f}, std: {vals.std():.4f}")
+
     # 绘制类别分布直方图
     plt.figure(figsize=(12, 5))
     bars = plt.bar(class_counts.index, class_counts.values, color='#4A90E2', edgecolor='#1F4E79', alpha=0.85)
@@ -85,22 +96,51 @@ def perform_eda_and_plots(df):
 
 def clean_noise(df):
     """
-    2. 噪声数据清洗: 找出未检出骨骼的全 0 样本并剔除
+    2. 噪声、重复值与离群值清洗 (Task 6: noise, duplicates and outliers)
+    - 剔除 MediaPipe 未检出骨骼的全 0 噪声样本
+    - 剔除完全重复的特征样本
+    - 基于手部几何尺度 (palm_scale 与归一化最大指展距离 3×IQR) 检测异常离群样本
     """
-    print("\n--- 2. 噪声检测与数据清洗 ---")
+    print("\n--- 2. 噪声、重复值与离群值清洗 ---")
     coord_cols = [c for c in df.columns if c != 'label']
-    
-    # 全 0 向量检测
+
+    # 2.1 全 0 向量检测 (MediaPipe 漏检噪声)
     is_zero = (df[coord_cols] == 0.0).all(axis=1)
-    noise_count = is_zero.sum()
+    noise_count = int(is_zero.sum())
     print(f"  [!] 检出 MediaPipe 未识别的全 0 噪声样本: {noise_count} 个")
-    
     if noise_count > 0:
         noise_labels = df.loc[is_zero, 'label'].value_counts().to_dict()
-        print(f"  [!] 噪声样本分布: {noise_labels}")
-    
+        print(f"  [!] 全 0 噪声样本分布: {noise_labels}")
+
     cleaned_df = df[~is_zero].copy().reset_index(drop=True)
-    print(f"  [[OK]] 剔除噪声后剩余有效样本: {len(cleaned_df)} / {len(df)}")
+
+    # 2.2 重复样本检测与剔除
+    dup_mask = cleaned_df.duplicated(subset=coord_cols, keep='first')
+    dup_count = int(dup_mask.sum())
+    print(f"  [!] 检出重复特征样本: {dup_count} 个")
+    if dup_count > 0:
+        dup_labels = cleaned_df.loc[dup_mask, 'label'].value_counts().to_dict()
+        print(f"  [!] 重复样本分布: {dup_labels}")
+        cleaned_df = cleaned_df[~dup_mask].copy().reset_index(drop=True)
+
+    # 2.3 几何离群值检测 (手掌基准长度过小或归一化后最大指展超出 3×IQR)
+    coords = cleaned_df[coord_cols].values.reshape(-1, 21, 3)
+    shifted = coords - coords[:, 0:1, :]
+    palm_scales = np.linalg.norm(shifted[:, 9, :], axis=1)
+    safe_scales = np.where(palm_scales > 1e-6, palm_scales, 1.0)
+    norm_reach = np.max(np.linalg.norm(shifted / safe_scales[:, None, None], axis=2), axis=1)
+
+    q1, q3 = np.percentile(norm_reach, [25, 75])
+    iqr = q3 - q1
+    lower_bound = q1 - 3.0 * iqr
+    upper_bound = q3 + 3.0 * iqr
+    is_outlier = (palm_scales < 0.02) | (norm_reach < lower_bound) | (norm_reach > upper_bound)
+    outlier_count = int(is_outlier.sum())
+    print(f"  [!] 几何离群值检测 (3×IQR 范围 [{lower_bound:.2f}, {upper_bound:.2f}], 实测 [{norm_reach.min():.2f}, {norm_reach.max():.2f}]): 检出 {outlier_count} 个")
+    if outlier_count > 0:
+        cleaned_df = cleaned_df[~is_outlier].copy().reset_index(drop=True)
+
+    print(f"  [[OK]] 清洗完成后剩余有效样本: {len(cleaned_df)} / {len(df)}")
     return cleaned_df
 
 
@@ -141,6 +181,9 @@ def normalize_hand_landmarks(df):
     norm_df['label'] = df['label'].values
 
     print("  [[OK]] 平移与尺度归一化完成: 所有样本手腕坐标归零 (0, 0, 0)，手掌主干尺寸归一化至单位标准向量。")
+    for axis_idx, axis_name in enumerate(['X', 'Y', 'Z']):
+        axis_vals = norm_coords[:, :, axis_idx]
+        print(f"    归一化后 {axis_name} 轴 -> min: {axis_vals.min():.4f}, max: {axis_vals.max():.4f}, mean: {axis_vals.mean():.4f}, std: {axis_vals.std():.4f}")
     return norm_df
 
 
