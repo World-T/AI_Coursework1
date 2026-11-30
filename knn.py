@@ -5,8 +5,8 @@ Hinger Project
 Coursework 001 for: CMP-6058A Artificial Intelligence
 
 Task 7: Pure Scratch k-NN Classifier (Strictly Python Standard Built-in Libraries Only)
-严格仅使用 Python 原生内置标准库从零编写的 k-NN 算法，严禁使用任何第三方机器学习库。
-兼容 scikit-learn 标准接口规范 (fit, predict, score)。
+The k-NN algorithm uses only the Python standard library.
+It follows the scikit-learn fit, predict and score interface.
 
 @author: Group C01 (100564842, 100567845, 100567853, and 100565862)
 @date:   20/10/2026
@@ -19,13 +19,13 @@ from collections import Counter
 
 class KNN:
     """
-    K-Nearest Neighbours 分类器 (纯手写原生实现)
+    K-nearest neighbours classifier implemented from scratch.
     """
 
     def __init__(self, n_neighbors=3, metric="euclidean"):
         """
-        :param n_neighbors: 近邻数 k (默认 3)
-        :param metric: 距离度量方式，支持 'euclidean' (欧氏距离) 或 'manhattan' (曼哈顿距离)
+        :param n_neighbors: Number of neighbours k (default 3).
+        :param metric: Distance metric, either 'euclidean' or 'manhattan'.
         """
         self.k = n_neighbors
         self.metric = metric.lower()
@@ -33,7 +33,7 @@ class KNN:
         self.y_train = []
 
     def _calc_distance(self, v1, v2):
-        """计算两个特征向量之间的几何距离 (Week 5 实验标准公式)"""
+        """Calculate the distance between two feature vectors using the Week 5 formula."""
         if self.metric == "manhattan":
             # 曼哈顿距离 (L1 范数): 各维度差值绝对值之和
             return sum(abs(a - b) for a, b in zip(v1, v2))
@@ -43,16 +43,16 @@ class KNN:
 
     def fit(self, X, y):
         """
-        存储训练集特征与标签
-        :param X: 二维列表或数组 (样本数, 特征数)
-        :param y: 一维列表或数组 (样本标签)
+        Store training features and labels.
+        :param X: Two-dimensional sequence of samples and features.
+        :param y: One-dimensional sequence of labels.
         """
         self.X_train = [list(row) for row in X]
         self.y_train = list(y)
         return self
 
     def predict_one(self, sample):
-        """预测单个待测样本的类别"""
+        """Predict the class of one sample."""
         # 1. 计算待测样本与所有训练样本的距离
         distances = []
         for i, train_sample in enumerate(self.X_train):
@@ -70,15 +70,15 @@ class KNN:
 
     def predict(self, X):
         """
-        批量预测多个待测样本
-        :param X: 待测特征集
-        :return: 预测标签列表
+        Predict classes for a batch of samples.
+        :param X: Samples to classify.
+        :return: A list of predicted labels.
         """
         return [self.predict_one(row) for row in X]
 
     def score(self, X, y):
         """
-        计算模型预测准确率 (Accuracy = 正确预测数 / 总样本数)
+        Return the fraction of samples classified correctly.
         """
         preds = self.predict(X)
         correct = sum(1 for p, actual in zip(preds, y) if p == actual)
@@ -86,8 +86,8 @@ class KNN:
 
 
 def tester():
-    """独立单元测试，使用简易数据验证手写逻辑"""
-    print("=== 测试手写 KNN 核心算法 ===")
+    """Verify the scratch implementation with a small example dataset."""
+    print("=== Scratch k-NN test ===")
     # 构造简单的二维分类玩具数据
     X_train = [[1.0, 1.0], [1.5, 1.2], [5.0, 5.0], [5.5, 4.8]]
     y_train = ['A', 'A', 'B', 'B']
@@ -97,10 +97,10 @@ def tester():
 
     test_samples = [[1.2, 1.1], [5.2, 5.1]]
     preds = knn.predict(test_samples)
-    print(f"待测样本: {test_samples}")
-    print(f"预测标签 (期望 ['A', 'B']): {preds}")
-    assert preds == ['A', 'B'], "KNN 预测错误！"
-    print("[OK] 原生手写 KNN 基础测试 100% 通过！")
+    print(f"Test samples: {test_samples}")
+    print(f"Predicted labels (expected ['A', 'B']): {preds}")
+    assert preds == ['A', 'B'], "Incorrect k-NN predictions."
+    print("[OK] Scratch k-NN test passed.")
 
 
 if __name__ == "__main__":
