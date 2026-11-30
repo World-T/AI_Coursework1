@@ -5,8 +5,8 @@ Hinger Project
 Coursework 001 for: CMP-6058A Artificial Intelligence
 
 Task 5: Google MediaPipe 21 Hand Landmarks Feature Extractor
-批量遍历 dataset 文件夹下的手势图片，调用 MediaPipe 提取 21 个 3D 关节坐标 (63 维)，
-并将特征矩阵保存为 asl_features.csv 供 Task 6 和 Task 7 训练使用。
+Process gesture images under dataset/ with MediaPipe to extract 21 3D landmarks.
+Save the 63 features per image in asl_features.csv for Tasks 6 and 7.
 
 @author: Group C01 (100564842, 100567845, 100567853, and 100565862)
 @date:   20/10/2026
@@ -26,11 +26,11 @@ OUTPUT_CSV = "asl_features.csv"
 
 def extract_all_features():
     if not os.path.exists(MODEL_PATH):
-        print(f"❌ 找不到模型权重文件: {MODEL_PATH}")
+        print(f"[!] Model weights not found: {MODEL_PATH}")
         return
 
     if not os.path.exists(DATASET_DIR):
-        print(f"❌ 找不到数据集目录: {DATASET_DIR}")
+        print(f"[!] Dataset directory not found: {DATASET_DIR}")
         return
 
     # 初始化 Google MediaPipe HandLandmarker
@@ -49,7 +49,7 @@ def extract_all_features():
     success_count = 0
     fail_count = 0
 
-    print(">>> 开始使用 MediaPipe 批量提取 63 维手势骨骼特征...")
+    print(">>> Extracting 63 hand landmark features per image with MediaPipe...")
 
     # 遍历 A 到 Z 文件夹
     letters = sorted([d for d in os.listdir(DATASET_DIR) if os.path.isdir(os.path.join(DATASET_DIR, d))])
@@ -57,7 +57,7 @@ def extract_all_features():
     for letter in letters:
         letter_dir = os.path.join(DATASET_DIR, letter)
         files = [f for f in os.listdir(letter_dir) if f.lower().endswith(('.jpg', '.jpeg', '.png'))]
-        print(f"  [+] 正在处理字母【{letter}】(共 {len(files)} 张图片)...")
+        print(f"  [+] Processing letter {letter} ({len(files)} images)...")
 
         for file_name in files:
             img_path = os.path.join(letter_dir, file_name)
@@ -83,7 +83,7 @@ def extract_all_features():
                     rows.append(feat)
                     fail_count += 1
             except Exception as e:
-                print(f"    [!] 读取图片出错 {file_name}: {e}")
+                print(f"    [!] Failed to read image {file_name}: {e}")
                 fail_count += 1
 
     # 写入 CSV 文件
@@ -93,11 +93,11 @@ def extract_all_features():
         writer.writerows(rows)
 
     print("\n" + "=" * 55)
-    print(f"特征提取全部完成！")
-    print(f"   总计扫描图片: {total_images} 张")
-    print(f"   成功识别骨骼: {success_count} 张 ({success_count/max(1, total_images)*100:.1f}%)")
-    print(f"   未识别填充0:  {fail_count} 张")
-    print(f"结果已保存至: {os.path.abspath(OUTPUT_CSV)}")
+    print(f"Feature extraction complete.")
+    print(f"   Images scanned: {total_images}")
+    print(f"   Hands detected: {success_count} ({success_count/max(1, total_images)*100:.1f}%)")
+    print(f"   Failed detections or reads: {fail_count}")
+    print(f"Results saved to: {os.path.abspath(OUTPUT_CSV)}")
     print("=" * 55)
 
 

@@ -5,16 +5,16 @@ Hinger Project
 Coursework 001 for: CMP-6058A Artificial Intelligence
 
 Task 3 & 8 Higher: Interactive Pygame Graphical User Interface (GUI) with ASL Gesture Control
-- 现代化暗黑质感宽屏交互布局，原生适配 2K/4K 高 DPI 显示
-- 完整游戏状态机与灵活菜单：先手/后手配置、三款 AI 策略对抗 (MCTS, Alpha-Beta, Minimax)、回合时限设定
-- 5x5 棋盘：1 为立体金属芯片筹码 (A-Y)，0 为凹陷空槽底座；动态琥珀金光环高亮 Hinger 关键铰链点
-- 多模态操作支持：
-  1. 视觉摄像头手势落子 (Task 8 HCI): MediaPipe 实时提取 21 关节骨骼并在画面同步绘制绿光骨架追踪
-  2. 智能防抖双重确认：按 [空格键] 锁定手势字母，再次按 [空格键] 极速确认落子
-  3. 悬停蓄力模式 (Hands-Free): 面对摄像头稳定保持手势 1.5 秒，动态蓄力进度条拉满自动落子
-  4. 传统键鼠备用：鼠标直接点击棋盘格子、键盘直接敲击 [A-Y] 落子、按 [Z] 宣布认输
-- 后台独立线程异步执行 AI 运算与视觉推理，保证 60 FPS 渲染绝无卡顿
-- 对战历史回放记录 MatchHistory 自动导出
+- Resizable widescreen interface with high-DPI support on Windows.
+- Configurable first player, AI strategy (MCTS, Alpha-Beta or Minimax), and turn limit.
+- Five-by-five board with counters labelled A-Y and amber rings around hingers.
+- Supported input methods:
+    1. Webcam gestures with a live overlay of 21 MediaPipe hand landmarks.
+    2. Press Space to lock the recognised letter, then press it again to confirm.
+    3. Hold a steady gesture for 1.5 seconds to play the move automatically.
+    4. Click a cell, type A-Y to move, or press Z to concede.
+- Run AI search and gesture recognition in background threads to keep rendering responsive.
+- Save the match history automatically.
 
 @author: Group C01 (100564842, 100567845, 100567853, and 100565862) 
 @date:   21/10/2026 
@@ -90,8 +90,8 @@ HAND_CONNECTIONS = [
 
 def safe_load_font(font_names, size, bold=False):
     """
-    跨平台安全字体加载器：
-    避免部分 Windows 电脑注册表存在损坏键值时 pygame.font.SysFont 抛出 
+    Load fonts with fallbacks on different platforms.
+    Try font files directly on Windows to avoid registry-related SysFont errors:
     TypeError: expected str, bytes or os.PathLike object, not int
     """
     # 1. 优先尝试直接加载 Windows 常见中英文字体物理路径（无需遍历注册表）
@@ -194,16 +194,16 @@ class HingerGameGUI:
             self.cam_thread.start()
 
     def _init_gesture_model(self):
-        """加载 Task 7 导出的最优分类器 best_model.pkl 与 MediaPipe HandLandmarker"""
+        """Load the Task 7 classifier and initialise MediaPipe Hand Landmarker."""
         if not HAS_MEDIAPIPE:
-            print("[GUI] 系统未检测到 mediapipe 库，手势功能未启用。")
+            print("[GUI] MediaPipe is unavailable. Gesture recognition is disabled.")
             return
 
         model_path = "best_model.pkl"
         task_path = "hand_landmarker.task"
 
         if not os.path.exists(model_path) or not os.path.exists(task_path):
-            print(f"[GUI] 找不到 {model_path} 或 {task_path}，请先运行 Task 7 导出模型。")
+            print(f"[GUI] Missing {model_path} or {task_path}. Run Task 7 to export the classifier.")
             return
 
         try:
@@ -211,19 +211,19 @@ class HingerGameGUI:
                 model_data = pickle.load(f)
                 self.clf_model = model_data["model"]
                 self.clf_name = model_data.get("model_name", "Classifier")
-                print(f"[GUI] 成功将 Task 7 最优模型【{self.clf_name}】载入内存！")
+                print(f"[GUI] Loaded the Task 7 classifier: {self.clf_name}")
 
             base_options = python.BaseOptions(model_asset_path=task_path)
             options = vision.HandLandmarkerOptions(base_options=base_options, num_hands=1)
             self.detector = vision.HandLandmarker.create_from_options(options)
             self.gesture_ready = True
-            print("[GUI] MediaPipe 手部骨骼检测管道就绪！")
+            print("[GUI] MediaPipe hand tracking is ready.")
         except Exception as e:
-            print(f"[GUI] 手势识别模块初始化失败: {e}")
+            print(f"[GUI] Could not initialise gesture recognition: {e}")
             self.gesture_ready = False
 
     def _init_camera(self):
-        """尝试打开摄像头，若无硬件则优雅降级"""
+        """Open the webcam if available. Keyboard and mouse input still work without it."""
         if not HAS_CV2:
             self.camera_active = False
             return
@@ -231,16 +231,16 @@ class HingerGameGUI:
             self.cap = cv2.VideoCapture(0)
             if self.cap.isOpened():
                 self.camera_active = True
-                print("[GUI] 摄像头初始化成功。")
+                print("[GUI] Webcam ready.")
             else:
                 self.camera_active = False
-                print("[GUI] 未检测到摄像头设备，切换为纯键鼠操作模式。")
+                print("[GUI] No webcam detected. Using keyboard and mouse input.")
         except Exception as e:
-            print(f"[GUI] 打开摄像头异常: {e}")
+            print(f"[GUI] Could not open the webcam: {e}")
             self.camera_active = False
 
     def _camera_worker(self):
-        """后台独立子线程采集摄像头并进行手势识别，彻底不阻塞 Pygame 60FPS 主渲染循环"""
+        """Capture frames and recognise gestures in a background thread."""
         from collections import deque, Counter
         pred_history = deque(maxlen=6)
 
@@ -334,7 +334,7 @@ class HingerGameGUI:
             time.sleep(0.015)  # 保持后台约 35 FPS 采集，兼顾流畅度与低功耗
 
     def _recalc_layout(self, w, h):
-        """自适应全屏与窗口缩放：重新计算所有模块卡片尺寸与字体"""
+        """Recalculate panel dimensions and font sizes when the window changes."""
         self.width = max(1000, w)
         self.height = max(600, h)
 
@@ -381,7 +381,7 @@ class HingerGameGUI:
         self.action_panel_rect = pygame.Rect(right_x, act_y, right_w, act_h)
 
     def _update_hinger_cells(self):
-        """精准检测当前棋盘上真正的 Hinger 铰链点"""
+        """Find the hinger cells on the current board."""
         self.hinger_cells = set()
         if not self.board:
             return
@@ -395,7 +395,7 @@ class HingerGameGUI:
                     self.board.grid[r][c] = 1
 
     def reset_game(self):
-        """根据菜单设置开启全新对局"""
+        """Start a new match with the selected settings."""
         grid = [[1 for _ in range(5)] for _ in range(5)]
         self.board = State(grid)
         self._update_hinger_cells()
@@ -421,7 +421,7 @@ class HingerGameGUI:
         self.current_turn = 'A'
         self.turn_start_time = time.time()
         self.move_count = 0
-        self.history_log = [f"=== Hinger 对局开始 | 模式: {self.menu_mode} | 时限: {self.menu_time_limit}s ==="]
+        self.history_log = [f"=== Hinger match started | Mode: {self.menu_mode} | Turn limit: {self.menu_time_limit}s ==="]
         self.winner_info = None
         self.locked_letter = None
         self.dwell_letter = None
@@ -431,7 +431,7 @@ class HingerGameGUI:
         self.game_state = 'PLAYING'
 
     def run(self):
-        """主循环"""
+        """Run the main event and rendering loop."""
         running = True
         while running:
             for event in pygame.event.get():
@@ -524,7 +524,7 @@ class HingerGameGUI:
                     self.game_state = 'MENU'
 
     def _get_clicked_action(self, mx, my):
-        """根据鼠标点击坐标换算点击的棋盘格子字母"""
+        """Convert a mouse position to a board cell letter."""
         if self.board_x <= mx <= self.board_x + self.board_size and \
            self.board_y <= my <= self.board_y + self.board_size:
             c = (mx - self.board_x) // self.cell_size
@@ -535,7 +535,7 @@ class HingerGameGUI:
         return None
 
     def execute_move(self, action):
-        """执行落子与裁判逻辑"""
+        """Apply a move and determine whether it ends the match."""
         curr = self.players[self.current_turn]
         opp_turn = 'B' if self.current_turn == 'A' else 'A'
         opp = self.players[opp_turn]
@@ -545,8 +545,8 @@ class HingerGameGUI:
 
         # 1. 认输动作 'Z'
         if action == 'Z':
-            self.history_log.append(f"[{curr['name']}] 选择了 Z 认输！")
-            self.winner_info = (opp['score'], opp['name'], "对手认输获胜")
+            self.history_log.append(f"[{curr['name']}] played Z and conceded.")
+            self.winner_info = (opp['score'], opp['name'], "Player wins by concession")
             self.game_state = 'GAMEOVER'
             self._save_history_to_file()
             return
@@ -561,8 +561,8 @@ class HingerGameGUI:
                 break
 
         if r == -1 or c == -1 or self.board.grid[r][c] != 1:
-            self.history_log.append(f"[{curr['name']}] 尝试了非法移动 [{action}] (空单元格或非法坐标)！")
-            self.winner_info = (opp['score'], opp['name'], f"对手违规落子 [{action}] (空单元格/非法指令) 直接判负")
+            self.history_log.append(f"[{curr['name']}] attempted illegal move [{action}] (empty or invalid cell).")
+            self.winner_info = (opp['score'], opp['name'], f"Player wins after illegal move [{action}]")
             self.game_state = 'GAMEOVER'
             self._save_history_to_file()
             return
@@ -571,7 +571,7 @@ class HingerGameGUI:
         cost, bonus = self.board.move(action)
         curr['score'] = curr['score'] - cost + bonus
         self.move_count += 1
-        self.history_log.append(f"第 {self.move_count} 步: {curr['name']} 落子 [{action}] -> 扣除: {cost}, 奖励: {bonus} (现得分: {curr['score']})")
+        self.history_log.append(f"Move {self.move_count}: {curr['name']} played [{action}] (cost {cost}, bonus {bonus}, score {curr['score']})")
 
         # 4. 更新盘面真正的 Hinger 铰链点列表
         self._update_hinger_cells()
@@ -584,11 +584,11 @@ class HingerGameGUI:
             nameA = self.players['A']['name']
             nameB = self.players['B']['name']
             if scoreA > scoreB:
-                self.winner_info = (scoreA, nameA, "得分最高获胜")
+                self.winner_info = (scoreA, nameA, "Player wins with the higher score")
             elif scoreB > scoreA:
-                self.winner_info = (scoreB, nameB, "得分最高获胜")
+                self.winner_info = (scoreB, nameB, "Player wins with the higher score")
             else:
-                self.winner_info = (scoreA, "平局", "双方分数相同")
+                self.winner_info = (scoreA, "Draw", "Both players scored the same")
             self.game_state = 'GAMEOVER'
             self._save_history_to_file()
             return
@@ -602,7 +602,7 @@ class HingerGameGUI:
         self.ai_computed_action = None
 
     def _ai_worker(self, agent, board_grid, mode):
-        """后台独立子线程运行 AI 搜索决策"""
+        """Run the AI search in a background thread."""
         try:
             state_copy = State([row[:] for row in board_grid])
             action = agent.next_move(state_copy, mode=mode)
@@ -614,7 +614,7 @@ class HingerGameGUI:
             self.ai_thinking = False
 
     def update_game_logic(self):
-        """每帧游戏逻辑更新 (倒计时、AI 运算与手势蓄力触发)"""
+        """Update the turn timer, AI moves and gesture hold each frame."""
         if self.is_paused:
             return
 
@@ -625,8 +625,8 @@ class HingerGameGUI:
         # 1. 超时判负检查 (仅人类回合限时生效)
         elapsed = time.time() - self.turn_start_time
         if curr['agent'] is None and self.menu_time_limit > 0 and elapsed > self.menu_time_limit:
-            self.history_log.append(f"[{curr['name']}] 思考超过 {self.menu_time_limit}s 超时判负！")
-            self.winner_info = (opp['score'], opp['name'], "对手超时判负获胜")
+            self.history_log.append(f"[{curr['name']}] exceeded the {self.menu_time_limit}s turn limit.")
+            self.winner_info = (opp['score'], opp['name'], "Player wins on timeout")
             self.game_state = 'GAMEOVER'
             self._save_history_to_file()
             return
@@ -663,20 +663,20 @@ class HingerGameGUI:
             self.dwell_letter = None
 
     def _save_history_to_file(self):
-        """将对战复盘记录保存为文本文件至 match_history 文件夹"""
+        """Write the match log to a text file in match_history."""
         history_dir = "match_history"
         os.makedirs(history_dir, exist_ok=True)
         fn = os.path.join(history_dir, f"MatchHistory_{int(time.time())}.txt")
         with open(fn, 'w', encoding='utf-8') as f:
             f.write('\n'.join(self.history_log))
             if self.winner_info:
-                f.write(f"\n最终裁判结果: 获胜者 [{self.winner_info[1]}], 得分: {self.winner_info[0]} ({self.winner_info[2]})\n")
-        print(f"[GUI] 对局历史已导出至: {fn}")
+                f.write(f"\nResult: [{self.winner_info[1]}], score: {self.winner_info[0]} ({self.winner_info[2]})\n")
+        print(f"[GUI] Match history saved to {fn}")
 
     # ==================== 界面渲染部分 ====================
 
     def render_menu(self):
-        """主菜单界面"""
+        """Draw the main menu."""
         title_s = self.font_huge.render("HINGER AI CHAMPIONSHIP", True, COLOR_PRIMARY)
         self.screen.blit(title_s, (self.width // 2 - title_s.get_width() // 2, int(self.height * 0.08)))
 
@@ -694,20 +694,20 @@ class HingerGameGUI:
         gap = 85
 
         # 1. 对战模式
-        self._draw_menu_option("对战模式 (Game Mode):", 
-                               [("人机对战 (手势/键鼠)", "HUMAN_VS_AI"), ("AI 观战 (演示)", "AI_VS_AI"), ("双人同屏", "HUMAN_VS_HUMAN")],
+        self._draw_menu_option("Game mode",
+                               [("Human vs AI", "HUMAN_VS_AI"), ("Watch AI vs AI", "AI_VS_AI"), ("Two players", "HUMAN_VS_HUMAN")],
                                self.menu_mode, start_y)
         # 2. 先手选择
-        self._draw_menu_option("先手出招 (First Turn):", 
-                               [("玩家先手", "HUMAN"), ("AI 先手", "AI")],
+        self._draw_menu_option("First turn",
+                               [("Human first", "HUMAN"), ("AI first", "AI")],
                                self.menu_first, start_y + gap)
         # 3. AI 策略
-        self._draw_menu_option("AI 策略 (AI Mode):", 
-                               [("MCTS (蒙特卡洛)", "mcts"), ("Alpha-Beta (剪枝)", "alphabeta"), ("Minimax (极小化)", "minimax")],
+        self._draw_menu_option("AI strategy",
+                               [("MCTS", "mcts"), ("Alpha-Beta", "alphabeta"), ("Minimax", "minimax")],
                                self.menu_ai_strategy, start_y + gap * 2)
         # 4. 限时设置
-        self._draw_menu_option("每步思考限时 (Time Limit):", 
-                               [("60 秒 (标准)", 60), ("30 秒 (快棋)", 30), ("无限制", 0)],
+        self._draw_menu_option("Turn time limit",
+                               [("60 seconds", 60), ("30 seconds", 30), ("No limit", 0)],
                                self.menu_time_limit, start_y + gap * 3)
 
         # 开始对局按钮
@@ -720,7 +720,7 @@ class HingerGameGUI:
         hover = btn_rect.collidepoint(mx, my)
 
         pygame.draw.rect(self.screen, COLOR_PRIMARY if hover else (37, 99, 235), btn_rect, border_radius=10)
-        btn_txt = self.font_sub.render("▶ 开 始 对 局", True, (255, 255, 255))
+        btn_txt = self.font_sub.render("Start match", True, (255, 255, 255))
         self.screen.blit(btn_txt, (btn_rect.centerx - btn_txt.get_width() // 2, btn_rect.centery - btn_txt.get_height() // 2))
 
     def _draw_menu_option(self, label, options, current_val, y_pos):
@@ -775,14 +775,14 @@ class HingerGameGUI:
                         elif field == 'time': self.menu_time_limit = val
 
     def render_gameplay(self):
-        """渲染正在进行中的棋盘与右侧仪表板"""
+        """Draw the board and the match information panels."""
         letters = ["ABCDE", "FGHIJ", "KLMNO", "PQRST", "UVWXY"]
         mx, my = pygame.mouse.get_pos()
 
         # ================= 0. 顶部导航与快捷控制栏 =================
         title_txt = self.font_title.render("HINGER AI CHAMPIONSHIP", True, COLOR_PRIMARY)
         self.screen.blit(title_txt, (self.board_x - 15, 22))
-        sub_info = f"模式: {self.menu_mode}  |  AI策略: {self.menu_ai_strategy.upper()}  |  状态: {'[已暂停]' if self.is_paused else '[对战进行中]'}"
+        sub_info = f"Mode: {self.menu_mode}  |  AI: {self.menu_ai_strategy.upper()}  |  {'Paused' if self.is_paused else 'In play'}"
         self.screen.blit(self.font_text.render(sub_info, True, COLOR_WARNING if self.is_paused else COLOR_TEXT_MUTED), (self.board_x - 15, 62))
 
         # 暂停/继续按钮
@@ -790,7 +790,7 @@ class HingerGameGUI:
         p_bg = (55, 65, 81) if p_hover else COLOR_PANEL_BG
         pygame.draw.rect(self.screen, p_bg, self.btn_pause_rect, border_radius=8)
         pygame.draw.rect(self.screen, COLOR_WARNING if self.is_paused else COLOR_PANEL_BORDER, self.btn_pause_rect, 1, border_radius=8)
-        p_txt = "▶ 继续 (空格)" if self.is_paused else "暂停 (空格)"
+        p_txt = "Resume (Tab)" if self.is_paused else "Pause (Tab)"
         p_surf = self.font_text.render(p_txt, True, COLOR_WARNING if self.is_paused else COLOR_TEXT_MAIN)
         self.screen.blit(p_surf, (self.btn_pause_rect.centerx - p_surf.get_width() // 2, self.btn_pause_rect.centery - p_surf.get_height() // 2))
 
@@ -799,7 +799,7 @@ class HingerGameGUI:
         b_bg = (185, 28, 28) if b_hover else (127, 29, 29)
         pygame.draw.rect(self.screen, b_bg, self.btn_back_rect, border_radius=8)
         pygame.draw.rect(self.screen, (239, 68, 68), self.btn_back_rect, 1, border_radius=8)
-        b_surf = self.font_text.render("返回菜单 (ESC)", True, (255, 255, 255))
+        b_surf = self.font_text.render("Menu (Esc)", True, (255, 255, 255))
         self.screen.blit(b_surf, (self.btn_back_rect.centerx - b_surf.get_width() // 2, self.btn_back_rect.centery - b_surf.get_height() // 2))
 
         # ================= 1. 左侧：5x5 棋盘绘制 =================
@@ -858,8 +858,8 @@ class HingerGameGUI:
         turnA = ">> " if self.current_turn == 'A' else "   "
         turnB = ">> " if self.current_turn == 'B' else "   "
 
-        infoA = f"{turnA}【A】{pA['name']}: {pA['score']} 分 (用时 {pA['time']:.1f}s)"
-        infoB = f"{turnB}【B】{pB['name']}: {pB['score']} 分 (用时 {pB['time']:.1f}s)"
+        infoA = f"{turnA}[A] {pA['name']}: {pA['score']} pts ({pA['time']:.1f}s)"
+        infoB = f"{turnB}[B] {pB['name']}: {pB['score']} pts ({pB['time']:.1f}s)"
 
         colA = COLOR_SUCCESS if self.current_turn == 'A' else COLOR_TEXT_MUTED
         colB = COLOR_SUCCESS if self.current_turn == 'B' else COLOR_TEXT_MUTED
@@ -872,7 +872,7 @@ class HingerGameGUI:
         pygame.draw.rect(self.screen, COLOR_PANEL_BG, cam_panel, border_radius=16)
         pygame.draw.rect(self.screen, COLOR_PANEL_BORDER, cam_panel, 2, border_radius=16)
 
-        cam_title = self.font_sub.render("[ 摄像头实时取景与手势骨骼追踪 (Camera Feed) ]", True, COLOR_TEXT_MAIN)
+        cam_title = self.font_sub.render("Webcam and hand tracking", True, COLOR_TEXT_MAIN)
         self.screen.blit(cam_title, (cam_panel.x + 20, cam_panel.y + 15))
 
         # 自适应摄像头尺寸
@@ -898,7 +898,7 @@ class HingerGameGUI:
 
             # 骨骼追踪状态指示角标
             stat_col = COLOR_SUCCESS if has_hand else (148, 163, 184)
-            stat_txt = "● 骨骼跟踪锁定" if has_hand else "○ 等待手部入镜..."
+            stat_txt = "Hand tracked" if has_hand else "Waiting for hand..."
             stat_surf = self.font_text.render(stat_txt, True, stat_col)
             badge_rect = pygame.Rect(cam_panel.x + 25, cam_panel.y + 55, stat_surf.get_width() + 10, stat_surf.get_height() + 4)
             pygame.draw.rect(self.screen, (15, 23, 42), badge_rect, border_radius=4)
@@ -906,7 +906,7 @@ class HingerGameGUI:
         else:
             no_cam_box = pygame.Rect(cam_panel.x + 20, cam_panel.y + 50, cam_preview_w, cam_preview_h)
             pygame.draw.rect(self.screen, (20, 28, 44), no_cam_box, border_radius=10)
-            txt_nc = self.font_text.render("未连接摄像头 / 使用键鼠操作模式", True, COLOR_TEXT_MUTED)
+            txt_nc = self.font_text.render("No webcam. Use mouse or keys.", True, COLOR_TEXT_MUTED)
             self.screen.blit(txt_nc, (no_cam_box.centerx - txt_nc.get_width() // 2, no_cam_box.centery - txt_nc.get_height() // 2))
 
         # 倒计时显示与步数统计
@@ -915,13 +915,13 @@ class HingerGameGUI:
         remain = max(0, self.menu_time_limit - elapsed) if self.menu_time_limit > 0 else 999
         timer_col = COLOR_DANGER if remain <= 10 else COLOR_PRIMARY
 
-        timer_title = self.font_text.render("本回合剩余时间:", True, COLOR_TEXT_MUTED)
+        timer_title = self.font_text.render("Time left", True, COLOR_TEXT_MUTED)
         self.screen.blit(timer_title, (info_x, cam_panel.y + 45))
 
         timer_txt = self.font_huge.render(f"{int(remain)}s" if self.menu_time_limit > 0 else "∞", True, timer_col)
         self.screen.blit(timer_txt, (info_x, cam_panel.y + 75))
 
-        move_txt = self.font_text.render(f"当前对局总步数: 第 {self.move_count} 步", True, COLOR_TEXT_MAIN)
+        move_txt = self.font_text.render(f"Moves: {self.move_count}", True, COLOR_TEXT_MAIN)
         self.screen.blit(move_txt, (info_x, cam_panel.y + int(cam_panel.height * 0.62)))
 
         # ================= 4. 右下角：动作决策、手势识别与双重确认 =================
@@ -929,37 +929,37 @@ class HingerGameGUI:
         pygame.draw.rect(self.screen, COLOR_PANEL_BG, action_panel, border_radius=16)
         pygame.draw.rect(self.screen, COLOR_PANEL_BORDER, action_panel, 2, border_radius=16)
 
-        act_lbl = self.font_sub.render("[ 决策看板与双重确认 (Action & Confirmation) ]", True, COLOR_TEXT_MAIN)
+        act_lbl = self.font_sub.render("Move and gesture confirmation", True, COLOR_TEXT_MAIN)
         self.screen.blit(act_lbl, (action_panel.x + 20, action_panel.y + 15))
 
         curr_p = self.players[self.current_turn]
         if curr_p['agent'] is not None:
             # AI 回合面板状态
             if self.is_paused:
-                cand_txt = self.font_huge.render("【 对局暂停中 】", True, COLOR_WARNING)
+                cand_txt = self.font_huge.render("Match paused", True, COLOR_WARNING)
                 self.screen.blit(cand_txt, (action_panel.x + 30, action_panel.y + 60))
-                pause_tip = self.font_sub.render("对局已暂停，按 [TAB] 或点击右上角继续观战", True, COLOR_TEXT_MUTED)
+                pause_tip = self.font_sub.render("Press Tab or click Resume.", True, COLOR_TEXT_MUTED)
                 self.screen.blit(pause_tip, (action_panel.x + 30, action_panel.y + 140))
             elif self.ai_thinking:
                 self.ai_think_frame += 1
                 dots = "." * ((self.ai_think_frame // 12) % 4)
-                cand_txt = self.font_huge.render(f"【 AI 思考中 {dots} 】", True, COLOR_WARNING)
+                cand_txt = self.font_huge.render(f"AI thinking{dots}", True, COLOR_WARNING)
                 self.screen.blit(cand_txt, (action_panel.x + 30, action_panel.y + 60))
-                think_tip = self.font_sub.render(f"正在后台异步推演 {self.menu_ai_strategy.upper()} 决策树...", True, COLOR_SUCCESS)
+                think_tip = self.font_sub.render(f"Searching with {self.menu_ai_strategy.upper()}...", True, COLOR_SUCCESS)
                 self.screen.blit(think_tip, (action_panel.x + 30, action_panel.y + 140))
             else:
-                cand_txt = self.font_huge.render(f"【 轮到 {curr_p['name']} 】", True, COLOR_PRIMARY)
+                cand_txt = self.font_huge.render(f"{curr_p['name']}'s turn", True, COLOR_PRIMARY)
                 self.screen.blit(cand_txt, (action_panel.x + 30, action_panel.y + 60))
-                ai_tip = self.font_sub.render(f"已就绪，正在准备下一回合出招调度...", True, COLOR_TEXT_MUTED)
+                ai_tip = self.font_sub.render(f"Preparing the next move...", True, COLOR_TEXT_MUTED)
                 self.screen.blit(ai_tip, (action_panel.x + 30, action_panel.y + 140))
         else:
             # 人类回合面板状态
             current_candidate = self.locked_letter or self.current_detected_letter
-            cand_str = f"【 {current_candidate} 】" if current_candidate else "【 待手势入镜 】"
+            cand_str = f"[ {current_candidate} ]" if current_candidate else "Show a gesture"
 
             conf_str = ""
             if current_candidate and not self.locked_letter and self.current_confidence > 0:
-                conf_str = f"(置信度: {self.current_confidence:.1%})"
+                conf_str = f"(confidence: {self.current_confidence:.1%})"
 
             cand_col = COLOR_WARNING if self.locked_letter else (COLOR_SUCCESS if current_candidate else COLOR_PRIMARY)
             cand_txt = self.font_huge.render(cand_str, True, cand_col)
@@ -971,7 +971,7 @@ class HingerGameGUI:
 
             # 动态蓄力进度条或锁定状态提示
             if self.locked_letter:
-                lock_tip = self.font_sub.render(f"[已锁定手势 {self.locked_letter}] 按 [空格键] 确定落子！按 [ESC] 解除", True, COLOR_WARNING)
+                lock_tip = self.font_sub.render(f"Locked {self.locked_letter}. Space to play, Esc to cancel.", True, COLOR_WARNING)
                 self.screen.blit(lock_tip, (action_panel.x + 30, action_panel.y + 130))
             elif self.dwell_letter and self.dwell_letter == self.current_detected_letter:
                 dwell_time = time.time() - self.dwell_start_time
@@ -987,42 +987,42 @@ class HingerGameGUI:
                     pygame.draw.rect(self.screen, COLOR_SUCCESS, (bar_x, bar_y, fill_w, bar_h), border_radius=8)
                 pygame.draw.rect(self.screen, COLOR_PANEL_BORDER, (bar_x, bar_y, bar_w, bar_h), 1, border_radius=8)
 
-                pct_txt = self.font_text.render(f"手势稳定蓄力中... {int(ratio * 100)}% (满格自动落子)", True, COLOR_SUCCESS)
+                pct_txt = self.font_text.render(f"Hold steady to play: {int(ratio * 100)}%", True, COLOR_SUCCESS)
                 self.screen.blit(pct_txt, (bar_x, bar_y + 24))
             else:
-                flow_tip = self.font_text.render("* 防抖双重确认: 敲击 [空格] 锁定手势，再次敲击 [空格] 立即落子", True, COLOR_TEXT_MUTED)
+                flow_tip = self.font_text.render("Press Space to lock, then Space again to play.", True, COLOR_TEXT_MUTED)
                 self.screen.blit(flow_tip, (action_panel.x + 30, action_panel.y + 120))
-                flow_tip2 = self.font_text.render("* 悬停自动落子: 镜头前保持手势 1.5 秒不动，自动触发充能落子", True, COLOR_TEXT_MUTED)
+                flow_tip2 = self.font_text.render("Or hold the gesture for 1.5 seconds to play.", True, COLOR_TEXT_MUTED)
                 self.screen.blit(flow_tip2, (action_panel.x + 30, action_panel.y + 150))
 
         # 底部快捷键全局操作提示
-        ctrl_bar = self.font_text.render("快捷键: [ESC] 返回主菜单 | [TAB] 观战暂停 | [空格] 锁定/确认手势 | [A-Y] 键鼠落子 | [Z] 认输", True, (200, 200, 200))
+        ctrl_bar = self.font_text.render("Esc menu | Tab pause | Space confirm | A-Y move | Z concede", True, (200, 200, 200))
         self.screen.blit(ctrl_bar, (action_panel.x + 30, action_panel.y + int(action_panel.height * 0.82)))
 
     def render_gameover_modal(self):
-        """对局结束结算弹窗"""
+        """Draw the match result dialog."""
         overlay = pygame.Surface((self.width, self.height), pygame.SRCALPHA)
         overlay.fill((0, 0, 0, 180))
         self.screen.blit(overlay, (0, 0))
 
         box = pygame.Rect(self.width // 2 - 300, self.height // 2 - 180, 600, 360)
         pygame.draw.rect(self.screen, COLOR_PANEL_BG, box, border_radius=16)
-        pygame.draw.rect(self.screen, COLOR_SUCCESS if "获胜" in self.winner_info[2] else COLOR_WARNING, box, 3, border_radius=16)
+        pygame.draw.rect(self.screen, COLOR_SUCCESS if "wins" in self.winner_info[2] else COLOR_WARNING, box, 3, border_radius=16)
 
-        t1 = self.font_huge.render("=== 对 局 结 束 ===", True, (255, 255, 255))
+        t1 = self.font_huge.render("Match over", True, (255, 255, 255))
         self.screen.blit(t1, (box.centerx - t1.get_width() // 2, box.y + 40))
 
         score, winner, reason = self.winner_info
-        t2 = self.font_title.render(f"获胜者: {winner} ({score} 分)", True, COLOR_SUCCESS)
+        t2 = self.font_title.render(f"Result: {winner} ({score} pts)", True, COLOR_SUCCESS)
         self.screen.blit(t2, (box.centerx - t2.get_width() // 2, box.y + 120))
 
-        t3 = self.font_sub.render(f"判决原因: {reason}", True, COLOR_TEXT_MUTED)
+        t3 = self.font_sub.render(f"{reason}", True, COLOR_TEXT_MUTED)
         self.screen.blit(t3, (box.centerx - t3.get_width() // 2, box.y + 175))
 
-        t4 = self.font_text.render("对局复盘日志 MatchHistory 已自动导出至 match_history/ 目录！", True, COLOR_PRIMARY)
+        t4 = self.font_text.render("Match log saved in match_history/", True, COLOR_PRIMARY)
         self.screen.blit(t4, (box.centerx - t4.get_width() // 2, box.y + 230))
 
-        t5 = self.font_sub.render("按 [R] 重新开局  |  按 [ESC] 返回主菜单", True, (255, 255, 255))
+        t5 = self.font_sub.render("R to restart  |  Esc for menu", True, (255, 255, 255))
         self.screen.blit(t5, (box.centerx - t5.get_width() // 2, box.y + 285))
 
 

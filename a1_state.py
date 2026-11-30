@@ -16,8 +16,8 @@ class State:
 
     def __init__(self, grid):
         """
-        参数 grid：表示棋盘的二维列表 (5x5 矩阵)。
-        如果 grid 为 None，则初始化一个全为 0 (空) 的棋盘。
+        The grid parameter is a 5-by-5 list of lists.
+        If grid is None, initialise an empty board with all cells set to zero.
         """
         if grid is None:
             self.grid = []
@@ -41,7 +41,7 @@ class State:
                 self.grid.append(new_row) # 深拷贝，避免外部修改影响内部状态
 
     def __str__(self):
-        """返回棋盘的字符串表示 (无边框矩阵)"""
+        """Return the board as a matrix without borders."""
         out = []
         for row in self.grid:
             out.append(' '.join(str(cell) for cell in row))
@@ -49,8 +49,8 @@ class State:
 
     def numRegions(self):
         """
-        计算并返回当前棋盘上的活动区域 (Active Regions) 数量
-        使用深度优先搜索 (DFS) 找寻连通图块
+        Count the active regions on the current board.
+        Use depth-first search (DFS) to find the connected components.
         """
         visited = set()
         regions = 0
@@ -77,7 +77,7 @@ class State:
         return regions
 
     def numHingers(self):
-        """返回当前状态下 Hinger (铰链点) 的数量"""
+        """Return the number of hinger cells in the current state."""
         hingers = 0
         current_regions = self.numRegions()
 
@@ -95,9 +95,9 @@ class State:
 
     def move(self, action):
         """
-        执行给定的动作 (A-Y)，将对应位置设为 0
-        返回该步的 (cost, bonus)。
-        如果是特殊动作 'Z' (投降)，返回 (0, 0)
+        Apply the given move (A-Y) by setting the corresponding cell to zero.
+        Return the move's (cost, bonus).
+        Return (0, 0) for the special concession move 'Z'.
         """
         if action == 'Z':
             return 0, 0
@@ -139,8 +139,8 @@ class State:
 
     def successors(self):
         """
-        生成器方法：利用 yield 返回所有只需一步就能到达的合法状态
-        返回格式为：(执行的字母动作, 产生的新 State 对象)
+        Yield all legal states reachable in one move.
+        Each result is a pair of the move letter and the new State object.
         """
         letters = ["ABCDE", "FGHIJ", "KLMNO", "PQRST", "UVWXY"]
         for r in range(State.size):
@@ -154,8 +154,8 @@ class State:
 
 
 def tester():
-    """测试模块：验证逻辑是否与作业说明一致，仅在直接运行此文件时触发"""
-    print("--- 1. 初始化并测试 State s1 ---")
+    """Check the rules against the coursework example when run directly."""
+    print("--- 1. Initialise and test State s1 ---")
     s1_grid = [
         [1, 1, 0, 0, 1],
         [1, 1, 0, 0, 0],
@@ -166,29 +166,29 @@ def tester():
     sa = State(s1_grid)
     print("State s1:")
     print(sa)
-    print(f"当前连通区域数 (应为2): {sa.numRegions()}")
-    print(f"当前 Hinger 数: {sa.numHingers()}")
+    print(f"Active regions (expected 2): {sa.numRegions()}")
+    print(f"Hinger count: {sa.numHingers()}")
 
-    print("\n--- 2. 模拟 Alice 执行操作 'Y' (变成 s2) ---")
+    print("\n--- 2. Alice plays 'Y' to reach s2 ---")
     cost, bonus = sa.move('Y')
-    print(f"Alice 移动 'Y', Cost扣除: {cost} (应为2), Bonus奖励: {bonus} (应为0)")
+    print(f"Alice plays 'Y': cost {cost} (expected 2), bonus {bonus} (expected 0)")
     print("State s2:")
     print(sa)
-    print(f"当前连通区域数 (应为2): {sa.numRegions()}")
-    print(f"当前 Hinger 数 (大于0说明存在Hinger): {sa.numHingers()}")
+    print(f"Active regions (expected 2): {sa.numRegions()}")
+    print(f"Hinger count (expected at least 1): {sa.numHingers()}")
 
-    print("\n--- 3. 模拟 Bob 执行操作 'M' (变成 s3) ---")
+    print("\n--- 3. Bob plays 'M' to reach s3 ---")
     cost, bonus = sa.move('M')
-    print(f"Bob 移动 'M', Cost扣除: {cost} (应为3), Bonus奖励: {bonus} (应为100)")
+    print(f"Bob plays 'M': cost {cost} (expected 3), bonus {bonus} (expected 100)")
     print("State s3:")
     print(sa)
-    print(f"当前连通区域数 (应为3): {sa.numRegions()}")
+    print(f"Active regions (expected 3): {sa.numRegions()}")
 
-    print("\n--- 4. 测试 yield successors() 生成器 ---")
+    print("\n--- 4. Test the successors() generator ---")
     count = 0
     for action, next_state in sa.successors():
         count += 1
-    print(f"State s3 当前还可以进行 {count} 种合法的走法。")
+    print(f"State s3 has {count} legal moves.")
 
 
 if __name__ == '__main__':

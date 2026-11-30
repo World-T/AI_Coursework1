@@ -5,15 +5,15 @@ Hinger Project
 Coursework 001 for: CMP-6058A Artificial Intelligence
 
 Task 8: Deploying the Trained Classifiers in a Human-Computer Interface (HCI)
-课程作业规范 Page 12 严格要求：
-1. 继承并扩展 a3_game.py 的游戏循环逻辑。
-2. 保持训练好的最优模型 (best_model.pkl) 驻留内存，无需每回合重复加载。
-3. 实现核心方法 get_move(source):
-   - 支持从本地磁盘加载测试图片 (stored test image) 进行离线手势识别
-   - 支持从实时摄像头流 (live camera stream) 捕获手势画面 (按回车 RETURN 或空格键快照)
-4. 将捕获的手势通过 MediaPipe 提取 21 个骨骼点，施加与 Task 6 严格一致的平移+尺度归一化
-5. 输入驻留内存的模型预测出 ASL 字母 (A-Z)，自动映射为 Hinger 棋盘对应格子落子 (或特殊动作 Z)
-6. 严格执行 Section 3.3 非法移动判决
+The workflow follows the requirements on page 12 of the coursework brief.
+1. Extend the game loop from a3_game.py.
+2. Keep the best trained model (best_model.pkl) loaded throughout the match.
+3. Use get_move() to obtain moves from the chosen input source.
+      - Load a stored test image for offline recognition.
+      - Capture a live webcam frame with Enter or Space.
+4. Extract 21 landmarks with MediaPipe and apply the same normalisation as in Task 6.
+5. Predict an ASL letter (A-Z) and map it to a board cell or the concession move Z.
+6. Enforce the illegal-move rule in Section 3.3.
 
 @author: Group C01 (100564842, 100567845, 100567853, and 100565862)
 @date:   21/10/2026
@@ -54,16 +54,16 @@ if sys.stdout.encoding and sys.stdout.encoding.lower() != 'utf-8':
 
 class GestureMoveRecognizer:
     """
-    负责将手势图片/摄像头帧转换为 Hinger 棋盘动作的 HCI 识别控制器
-    模型长驻内存，保障实时交互性能
+    Convert a gesture photo or webcam frame into a Hinger move.
+    Keep the classifier in memory for interactive use.
     """
     def __init__(self, model_path=MODEL_PKL_PATH, landmark_model_path=LANDMARK_MODEL_PATH):
         if not os.path.exists(model_path):
-            raise FileNotFoundError(f"找不到已训练的最优分类器模型: {model_path}，请先运行 Task 7 (training_and_optimisation.py)")
+            raise FileNotFoundError(f"Trained classifier not found: {model_path}. Run Task 7 (training_and_optimisation.py) first.")
         if not os.path.exists(landmark_model_path):
-            raise FileNotFoundError(f"找不到 MediaPipe 骨骼任务文件: {landmark_model_path}")
+            raise FileNotFoundError(f"MediaPipe hand landmark model not found: {landmark_model_path}")
 
-        print(f"[+] 正在将 Task 7 最优模型载入内存...")
+        print(f"[+] Loading the best classifier from Task 7...")
         with open(model_path, 'rb') as f:
             data = pickle.load(f)
             self.model_name = data["model_name"]
@@ -71,7 +71,7 @@ class GestureMoveRecognizer:
             self.classes = data["classes"]
             self.reported_acc = data.get("accuracy", 0.0)
 
-        print(f"  [OK] 模型载入成功: 【{self.model_name}】(测试集准确率: {self.reported_acc:.2%})")
+        print(f"  [OK] Loaded {self.model_name} (test accuracy: {self.reported_acc:.2%})")
 
         # 初始化 MediaPipe HandLandmarker
         base_options = python.BaseOptions(model_asset_path=landmark_model_path)
@@ -80,11 +80,11 @@ class GestureMoveRecognizer:
 
     def extract_and_normalize(self, mp_image):
         """
-        从 mp.Image 中提取 21 个骨骼点，并施加与 Task 6 严格一致的平移+尺度归一化
+        Extract 21 landmarks from an mp.Image and apply the Task 6 normalisation.
         """
         result = self.detector.detect(mp_image)
         if not result.hand_landmarks:
-            return None, "未检测到手部骨骼"
+            return None, "No hand landmarks detected"
 
         landmarks = result.hand_landmarks[0]
         # 转为 numpy 数组 (21, 3)
@@ -103,11 +103,11 @@ class GestureMoveRecognizer:
 
         scaled = shifted / palm_scale
         feat_vector = scaled.reshape(1, 63)
-        return feat_vector, "成功"
+        return feat_vector, "Success"
 
     def predict_letter(self, feat_vector):
         """
-        使用内存中的最优模型预测字母
+        Predict the letter using the loaded classifier.
         """
         pred = self.model.predict(feat_vector)[0]
         confidence = None
@@ -119,11 +119,11 @@ class GestureMoveRecognizer:
 
     def get_move_from_image(self, image_path):
         """
-        从磁盘测试图片中读取手势并返回落子字母 (支持包含中文、空格的任意路径)
+        Recognise a move from an image. Paths may contain spaces and Unicode characters.
         """
         image_path = image_path.strip('"\' ')
         if not os.path.exists(image_path):
-            print(f"[!] 找不到图片文件: {image_path}")
+            print(f"[!] Image file not found: {image_path}")
             return None
 
         try:
@@ -132,7 +132,7 @@ class GestureMoveRecognizer:
                 img_bytes = np.fromfile(image_path, dtype=np.uint8)
                 bgr = cv2.imdecode(img_bytes, cv2.IMREAD_COLOR)
                 if bgr is None:
-                    print(f"[!] 无法解码图片内容: {image_path}")
+                    print(f"[!] Could not decode image: {image_path}")
                     return None
                 rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
                 mp_img = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
@@ -141,33 +141,33 @@ class GestureMoveRecognizer:
 
             feat, msg = self.extract_and_normalize(mp_img)
             if feat is None:
-                print(f"[!] 识别失败: {msg}")
+                print(f"[!] Recognition failed: {msg}")
                 return None
             letter, conf = self.predict_letter(feat)
-            conf_str = f" (置信度: {conf:.1%})" if conf is not None else ""
-            print(f"  [AI 视觉手势识别] 图片: {os.path.basename(image_path)} -> 识别字母: 【 {letter} 】{conf_str}")
+            conf_str = f" (confidence: {conf:.1%})" if conf is not None else ""
+            print(f"  [Gesture recognition] {os.path.basename(image_path)}: {letter}{conf_str}")
             return letter
         except Exception as e:
-            print(f"[!] 读取处理图片出错: {e}")
+            print(f"[!] Could not process image: {e}")
             return None
 
     def get_move_from_camera(self):
         """
-        调用电脑摄像头实时捕捉手势画面，按回车或空格键抓拍确认
+        Capture a webcam frame for gesture recognition when the player presses Enter or Space.
         """
         if not HAS_CV2:
-            print("[!] 系统未安装 opencv-python，无法开启摄像头，请使用图片输入模式。")
+            print("[!] Webcam input requires opencv-python. Use image input instead.")
             return None
 
         cap = cv2.VideoCapture(0)
         if not cap.isOpened():
-            print("[!] 无法打开摄像头设备，请检查摄像头权限或连接。")
+            print("[!] Could not open the webcam. Check its connection and permissions.")
             return None
 
-        print("\n>>> 摄像头已启动！")
-        print("  操作说明: 面对摄像头做出 ASL 手势")
-        print("  [空格键 / 回车键] 抓拍当前帧并识别落子")
-        print("  [ESC 键 / Q 键] 取消摄像头输入")
+        print("\n>>> Webcam started.")
+        print("  Make an ASL gesture in front of the camera.")
+        print("  [Space / Enter] Capture the frame and recognise the move")
+        print("  [Esc / Q] Cancel webcam input")
 
         confirmed_letter = None
 
@@ -205,12 +205,12 @@ class GestureMoveRecognizer:
                     if feat is not None:
                         confirmed_letter, conf = self.predict_letter(feat)
                         conf_str = f" ({conf:.1%})" if conf is not None else ""
-                        print(f"\n[AI 摄像头快照] 识别到手势: 【 {confirmed_letter} 】{conf_str}")
+                        print(f"\n[Webcam capture] Recognised letter: {confirmed_letter}{conf_str}")
                         break
                 else:
-                    print("[!] 当前帧未检测到清晰手势，请重新调整手势并按键！")
+                    print("[!] No hand detected. Adjust your gesture and try again.")
             elif key in [27, ord('q'), ord('Q')]:  # ESC or Q
-                print("[!] 取消摄像头输入。")
+                print("[!] Webcam input cancelled.")
                 break
 
         cap.release()
@@ -220,23 +220,23 @@ class GestureMoveRecognizer:
 
 def get_move(recognizer, state):
     """
-    课程规范 Page 12 要求实现的核心方法 get_move():
-    支持用户选择输入来源 (图片 / 摄像头 / 键盘直投)，完成手势预测并映射为 Hinger 动作
+    Obtain a player's move as required on page 12 of the coursework brief.
+    Accept a stored image, webcam capture or direct keyboard input.
     """
     print("\n" + "=" * 45)
-    print("【请选择人类玩家动作输入方式】:")
-    print("  [1] 输入本地测试手势图片路径 (如 dataset/A/100564842_A_1.jpg)")
-    print("  [2] 启动实时摄像头手势识别 (按空格/回车抓拍)")
-    print("  [3] 键盘直接输入字母 (A-Y 或 Z 认输)")
+    print("Choose how to enter your move:")
+    print("  [1] Load a gesture image (e.g. dataset/A/100564842_A_1.jpg)")
+    print("  [2] Capture a webcam gesture with Space or Enter")
+    print("  [3] Type a letter (A-Y, or Z to concede)")
     print("=" * 45)
 
-    choice = input("请输入选项 (1/2/3, 默认 1): ").strip()
+    choice = input("Select 1, 2 or 3 (default 1): ").strip()
     if not choice:
         choice = "1"
 
     while True:
         if choice == "1":
-            img_path = input("请输入图片相对或绝对路径 (直接回车随机挑选测试图片): ").strip().strip('"\' ')
+            img_path = input("Enter an image path, or press Enter for a random sample: ").strip().strip('"\' ')
             if not img_path:
                 # 自动挑选一个当前棋盘存在有效格子的样本
                 import glob, random
@@ -250,34 +250,34 @@ def get_move(recognizer, state):
                 cand_files = glob.glob(f"dataset/{target_l}/*.jpg")
                 if cand_files:
                     img_path = random.choice(cand_files)
-                    print(f"  -> 自动匹配棋盘活动格字母【{target_l}】测试图片: {img_path}")
+                    print(f"  Selected a test image for active cell {target_l}: {img_path}")
                 else:
                     img_path = "dataset/A/100564842_A_1.jpg"
 
             letter = recognizer.get_move_from_image(img_path)
             if letter is not None:
                 return letter
-            print("[!] 读取或识别失败，请重新选择输入方式。")
-            choice = input("请重新输入选项 (1 图片 / 2 摄像头 / 3 键盘): ").strip()
+            print("[!] Could not read the image or recognise a gesture. Choose an input method again.")
+            choice = input("Select an option (1 image / 2 webcam / 3 keyboard): ").strip()
 
         elif choice == "2":
             letter = recognizer.get_move_from_camera()
             if letter is not None:
                 return letter
-            print("[!] 摄像头未能获取有效手势，请重新选择输入方式。")
-            choice = input("请重新输入选项 (1 图片 / 2 摄像头 / 3 键盘): ").strip()
+            print("[!] The webcam did not capture a valid gesture. Choose an input method again.")
+            choice = input("Select an option (1 image / 2 webcam / 3 keyboard): ").strip()
 
         elif choice == "3":
-            letter = input("请输入落子字母 (A-Y) 或 Z: ").strip().upper()
+            letter = input("Enter a move (A-Y) or Z to concede: ").strip().upper()
             if letter:
                 return letter
         else:
-            choice = input("请输入有效选项 (1 图片 / 2 摄像头 / 3 键盘): ").strip()
+            choice = input("Select a valid option (1 image / 2 webcam / 3 keyboard): ").strip()
 
 
 def play(state, agentA, agentB):
     """
-    Task 8 完整人机交互游戏对战主循环 (基于 a3_game.py 深度扩展)
+    Run a complete Hinger match with the Task 8 gesture interface.
     """
     recognizer = GestureMoveRecognizer()
 
@@ -289,7 +289,7 @@ def play(state, agentA, agentB):
     current_turn = 'A'
 
     print("\n=======================================================")
-    print("     欢迎进入 Hinger ASL 手势视觉交互对战系统 (Task 8) ")
+    print("         Hinger with ASL gesture controls (Task 8)")
     print("=======================================================")
     print(state)
 
@@ -297,7 +297,7 @@ def play(state, agentA, agentB):
         # 检查是否还有棋子
         active_cells = sum(sum(row) for row in state.grid)
         if active_cells == 0:
-            print("\n棋盘所有棋子已被全部移除，游戏结束！")
+            print("\nThe board is empty. The match is over.")
             break
 
         curr = players[current_turn]
@@ -316,38 +316,38 @@ def play(state, agentA, agentB):
         # ---------------- 获取玩家动作 ----------------
         if curr['agent'] is None:
             # 人类玩家回合: 通过手势识别系统获取动作
-            print(f"\n>> 轮到人类玩家 {curr['name']} 了 (当前得分: {curr['score']})")
+            print(f"\n>> {curr['name']}'s turn (score: {curr['score']})")
             action = get_move(recognizer, state)
             if action is None:
                 action = 'INVALID'
         else:
             # 智能 AI 回合
-            print(f"\n* AI {curr['name']} 正在思考最佳下子... (当前得分: {curr['score']})")
+            print(f"\n* AI {curr['name']} is thinking (score: {curr['score']})...")
             time.sleep(0.8)
             action = curr['agent'].next_move(state)
             if action is None:
                 action = 'Z'
-            print(f"AI 决定落子: 【 {action} 】")
+            print(f"AI chose {action}")
 
         # ---------------- 判定与计分 ----------------
         # 1. Section 3.3 非法移动判定
         if action not in valid_moves:
-            print(f"\n⚠️ 非法移动！玩家输入/识别出的动作【'{action}'】不是当前棋盘的合法动作！")
-            print(f"判决：根据 Section 3.3 规则，违规者直接判负！获胜者是: {opp['name']}")
+            print(f"\nIllegal move: '{action}' is unavailable on the current board.")
+            print(f"Illegal move forfeits the match under Section 3.3. Winner: {opp['name']}")
             return opp['name']
 
         # 2. Z 认输动作
         if action == 'Z':
-            print(f"\n*️ {curr['name']} 选择了 Z 动作，宣布认输！")
-            print(f"获胜者是: {opp['name']} (最终得分: {opp['score']})")
+            print(f"\n{curr['name']} played Z and conceded.")
+            print(f"Winner: {opp['name']} (final score: {opp['score']})")
             return (opp['score'], opp['name'])
 
         # 3. 正常落子扣分与 Hinger 奖励
         cost, bonus = state.move(action)
         curr['score'] = curr['score'] - cost + bonus
 
-        print(f"落子【{action}】结算 -> 邻居消耗 Cost: -{cost}, Hinger 奖励: +{bonus}")
-        print(f"最新比分: {players['A']['name']} [{players['A']['score']}] : [{players['B']['score']}] {players['B']['name']}")
+        print(f"Move {action}: neighbour cost -{cost}, hinger bonus +{bonus}")
+        print(f"Score: {players['A']['name']} [{players['A']['score']}] : [{players['B']['score']}] {players['B']['name']}")
         print("-" * 35)
         print(state)
 
@@ -358,35 +358,35 @@ def play(state, agentA, agentB):
     score_a = players['A']['score']
     score_b = players['B']['score']
     print("\n" + "=" * 50)
-    print(f"游戏终局最终比分:")
-    print(f"  {players['A']['name']}: {score_a} 分")
-    print(f"  {players['B']['name']}: {score_b} 分")
+    print(f"Final scores:")
+    print(f"  {players['A']['name']}: {score_a} points")
+    print(f"  {players['B']['name']}: {score_b} points")
 
     if score_a > score_b:
-        print(f"[*] 获胜者是: {players['A']['name']}！")
+        print(f"[*] Winner: {players['A']['name']}")
         return (score_a, players['A']['name'])
     elif score_b > score_a:
-        print(f"[*] 获胜者是: {players['B']['name']}！")
+        print(f"[*] Winner: {players['B']['name']}")
         return (score_b, players['B']['name'])
     else:
-        print("[=] 势均力敌，本局握手言和 (平局)！")
+        print("[=] The match ends in a draw.")
         return None
 
 
 def tester():
     """
-    Task 8 独立自动化单元测试
+    Run the Task 8 tests for image recognition and move execution.
     """
-    print("=== 开始执行 Task 8: a3_advGame 独立单元测试 ===")
+    print("=== Running the Task 8 a3_advGame tests ===")
     
     # 1. 验证模型加载与单张静态图片离线手势识别
     recognizer = GestureMoveRecognizer()
     test_img = "dataset/A/100564842_A_1.jpg"
     if os.path.exists(test_img):
         res = recognizer.get_move_from_image(test_img)
-        print(f"  测试图片 {test_img} 识别结果: {res} (期望 'A')")
-        assert res == 'A', f"识别错误，期望 A，实际得到 {res}"
-        print("  [OK] 测试图片离线手势预测验证通过！")
+        print(f"  Test image {test_img}: recognised {res} (expected 'A')")
+        assert res == 'A', f"Expected to recognise A, got {res}"
+        print("  [OK] Offline gesture recognition test passed.")
 
     # 2. 模拟 1 回合游戏状态转移
     grid = [
@@ -397,24 +397,24 @@ def tester():
         [0, 0, 0, 0, 1]
     ]
     st = State(grid)
-    print("  初始棋盘:")
+    print("  Starting board:")
     print(st)
     
     # 模拟手势落子 Y
     cost, bonus = st.move('Y')
-    print(f"  模拟落子 Y -> Cost: {cost}, Bonus: {bonus}")
-    assert st.grid[4][4] == 0, "棋子 Y 应该被消除"
-    print("  [OK] a3_advGame 核心逻辑单元测试 100% 通过！\n")
+    print(f"  Simulated move Y: cost {cost}, bonus {bonus}")
+    assert st.grid[4][4] == 0, "The counter at Y should have been removed"
+    print("  [OK] a3_advGame tests passed.\n")
 
 
 if __name__ == "__main__":
     print("\n" + "=" * 55)
     print("      UEA CMP-6058A AI Coursework 1 - Task 8 HCI")
-    print("           Hinger ASL 手势视觉交互系统")
+    print("             Hinger ASL Gesture Interface")
     print("=" * 55)
-    print("请选择运行模式:")
-    print("  [1] 启动人机手势对弈 (Human ASL HCI vs AI Agent)")
-    print("  [2] 运行 Task 8 自动化单元测试 (Automated Tester)")
+    print("Choose a mode:")
+    print("  [1] Play against the AI using ASL gestures")
+    print("  [2] Run the automated Task 8 tests")
     print("=" * 55)
 
     mode = "1"
@@ -425,7 +425,7 @@ if __name__ == "__main__":
             mode = "1"
     else:
         try:
-            choice = input("请输入选项 (1/2, 直接回车默认 1): ").strip()
+            choice = input("Select 1 or 2 (default 1): ").strip()
             if choice in ["1", "2"]:
                 mode = choice
         except (EOFError, KeyboardInterrupt):

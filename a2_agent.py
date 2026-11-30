@@ -19,8 +19,8 @@ from a1_state import State
 
 class MCTSNode:
     """
-    Task 2 [*] 进阶拓展：蒙特卡洛树搜索 (MCTS) 节点类
-    封装棋盘状态、父子关系、即时收益与基于 UCB1 的探索/利用权衡。
+    Task 2 [*] extension: Monte Carlo Tree Search (MCTS) node.
+    Store the board, tree links and rewards used by the UCB1 policy.
     """
 
     def __init__(self, state, parent=None, move=None, step_reward=0.0):
@@ -43,17 +43,17 @@ class MCTSNode:
         return actions
 
     def is_fully_expanded(self):
-        """是否所有可选动作均已扩展为子节点"""
+        """Return whether all available moves have been expanded."""
         return len(self.untried_moves) == 0
 
     def is_terminal(self):
-        """棋盘是否无子可落（游戏结束）"""
+        """Return whether the board has no remaining counters."""
         return sum(sum(row) for row in self.state.grid) == 0
 
     def best_child(self, c_param=1.414):
         """
-        利用 UCB1 公式选择最有潜力的子节点：
-        UCB1 = 综合利用 (Exploitation) + 探索加权 (Exploration)
+        Select the most promising child using UCB1.
+        UCB1 balances exploitation against weighted exploration.
         """
         best_score = -math.inf
         best_child_node = None
@@ -69,14 +69,14 @@ class MCTSNode:
 
 class Agent:
     """
-    Task 2: 博弈智能体类
-    包含 minimax、alphabeta 以及拔高要求的 mcts 策略。
+    Task 2: Hinger game agent.
+    Support Minimax, Alpha-Beta and the optional MCTS strategy.
     """
 
     def __init__(self, name="C01"):
         """
-        2.1) 初始设置：接收 agent 的名字，默认为组号 C01。
-        包含基础要求的两个经典策略，以及 Task 2 [*] 进阶的 MCTS 策略。
+        2.1) Set the agent name, defaulting to group C01.
+        Provide the two required strategies and the Task 2 [*] MCTS extension.
         """
         self.name = name
         self.modes = ['minimax', 'alphabeta', 'mcts']
@@ -84,11 +84,11 @@ class Agent:
         self.mcts_simulations = 150    # MCTS 随机模拟次数（兼顾决策质量与响应速度）
 
     def __str__(self):
-        """2.2) 友好的字符串表示"""
+        """2.2) Return a readable description of the agent."""
         return f"Agent: {self.name} | Supported modes: {', '.join(self.modes)}"
 
     def get_possible_actions(self, state):
-        """辅助方法：获取当前棋盘上所有值为 1 的有效落子动作字母 (A-Y)"""
+        """Return the move letters (A-Y) for active cells on the board."""
         letters = ["ABCDE", "FGHIJ", "KLMNO", "PQRST", "UVWXY"]
         actions = []
         for r in range(State.size):
@@ -99,15 +99,15 @@ class Agent:
 
     def evaluate(self, state):
         """
-        2.4) 启发式评估函数 (当搜索到达深度限制但游戏未终局时调用)。
-        棋盘上剩余的 Hinger 越多，对当前轮到的玩家越有利 (潜在可拿 100 分)。
+        2.4) Evaluate a non-terminal state at the search depth limit.
+        Remaining hingers give the player to move a chance to earn 100 bonus points.
         """
         return state.numHingers() * 50
 
     def next_move(self, state, mode='alphabeta'):
         """
-        2.3) 策略决策接口：接收棋盘状态和策略模式，返回下一步的最佳动作字母。
-        默认使用效率与强度均衡的 'alphabeta' 策略，亦可选用 'minimax' 或进阶 'mcts'。
+        2.3) Choose a move for the given board and strategy.
+        Default to Alpha-Beta. Minimax and MCTS are also available.
         """
         if mode not in self.modes:
             mode = 'alphabeta'
@@ -151,9 +151,9 @@ class Agent:
 
     def _rollout_policy(self, state):
         """
-        启发式快速模拟策略：
-        理性玩家若发现有现成的 Hinger 必斩获 (+100 分)；
-        若无 Hinger，则优先选择相邻邻居少、扣分小的走法。
+        Choose a move for a fast heuristic rollout.
+        Prefer an available hinger for its 100-point bonus.
+        Otherwise, favour moves with fewer active neighbours and lower costs.
         """
         actions = self.get_possible_actions(state)
         if not actions:
@@ -181,7 +181,7 @@ class Agent:
         return best_a
 
     def _mcts_search(self, root_state):
-        """蒙特卡洛树搜索核心驱动 (Selection -> Expansion -> Simulation -> Backpropagation)"""
+        """Run MCTS selection, expansion, simulation and backpropagation."""
         root = MCTSNode(State(root_state.grid))
 
         for _ in range(self.mcts_simulations):
@@ -232,7 +232,7 @@ class Agent:
     # ==================== 经典对抗搜索实现 ====================
 
     def _minimax(self, state, depth, is_maximizing):
-        """纯粹的极小极大对抗搜索"""
+        """Search the game tree using Minimax."""
         actions = self.get_possible_actions(state)
 
         # 触底或游戏终局：返回棋盘静态评估分
@@ -257,7 +257,7 @@ class Agent:
             return min_eval
 
     def _alphabeta(self, state, depth, alpha, beta, is_maximizing):
-        """带有 Alpha-Beta 剪枝优化的对抗搜索"""
+        """Search the game tree using Alpha-Beta pruning."""
         actions = self.get_possible_actions(state)
 
         if depth == 0 or not actions:
@@ -288,9 +288,9 @@ class Agent:
 
 
 def tester():
-    """2.5) 测试用例：三大策略算法 (Minimax vs Alpha-Beta vs MCTS) 对抗与效率评测"""
+    """2.5) Compare the moves and run times of Minimax, Alpha-Beta and MCTS."""
     print("=" * 60)
-    print("=== Agent 对抗与性能基准评测 (Group C01) ===")
+    print("=== Agent strategy benchmark (Group C01) ===")
     print("=" * 60)
 
     agent = Agent(name="C01_AI")
@@ -305,31 +305,31 @@ def tester():
         [0, 0, 0, 0, 0]
     ]
     test_state = State(grid)
-    print("\n当前测试局面:")
+    print("\nTest position:")
     print(test_state)
 
-    print("\n--- 算法决策与性能对比 (推演深度: 3) ---")
+    print("\n--- Strategy comparison (search depth: 3) ---")
 
     # 1. 测试 Minimax 纯极大极小搜索
     t0 = time.time()
     mv_mini = agent.next_move(test_state, mode='minimax')
     t_mini = time.time() - t0
-    print(f"[1] Minimax 决策结果:   【 {mv_mini} 】 | 耗时: {t_mini:.4f}s")
+    print(f"[1] Minimax chose {mv_mini} in {t_mini:.4f}s")
 
     # 2. 测试 Alpha-Beta 剪枝优化
     t0 = time.time()
     mv_ab = agent.next_move(test_state, mode='alphabeta')
     t_ab = time.time() - t0
     speedup = (t_mini / t_ab) if t_ab > 0 else 1.0
-    print(f"[2] Alpha-Beta 剪枝决策: 【 {mv_ab} 】 | 耗时: {t_ab:.4f}s (相比纯 Minimax 提速 {speedup:.1f}x)")
+    print(f"[2] Alpha-Beta chose {mv_ab} in {t_ab:.4f}s ({speedup:.1f}x faster than Minimax)")
 
     # 3. 测试 MCTS 蒙特卡洛树搜索 (Task 2 [*])
     t0 = time.time()
     mv_mcts = agent.next_move(test_state, mode='mcts')
     t_mcts = time.time() - t0
-    print(f"[3] MCTS 蒙特卡洛决策:   【 {mv_mcts} 】 | 耗时: {t_mcts:.4f}s (模拟迭代 {agent.mcts_simulations} 次)")
+    print(f"[3] MCTS chose {mv_mcts} in {t_mcts:.4f}s ({agent.mcts_simulations} simulations)")
 
-    print("\n[OK] Minimax, Alpha-Beta 与 MCTS 三大策略均测试通过，决策逻辑严密！\n")
+    print("\n[OK] Minimax, Alpha-Beta and MCTS benchmark completed.\n")
 
 
 if __name__ == "__main__":
