@@ -64,6 +64,12 @@ class GestureMoveRecognizer:
             raise FileNotFoundError(f"MediaPipe hand landmark model not found: {landmark_model_path}")
 
         print(f"[+] Loading the best classifier from Task 7...")
+        try:
+            import numpy._core  # noqa: F401
+        except ImportError:
+            import numpy.core as _np_core
+            sys.modules["numpy._core"] = _np_core
+            sys.modules["numpy._core.multiarray"] = _np_core.multiarray
         with open(model_path, 'rb') as f:
             data = pickle.load(f)
             self.model_name = data["model_name"]

@@ -24,3 +24,9 @@ MatchHistory_*.txt
 match_history/
 *.log
 *.tmp
+
+# Local working drafts & presentation files (kept locally, not pushed to public repo)
+docs/noneed/
+docs/~$*
+docs/pre.pptx
+docs/海报.pdf

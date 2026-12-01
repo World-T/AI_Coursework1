@@ -64,17 +64,17 @@ SCREEN_WIDTH = 1600
 SCREEN_HEIGHT = 900
 FPS = 60
 
-# 现代质感调色板 (Dark & Elegant Theme)
+# 界面配色
 COLOR_BG = (15, 23, 42)          # 深蓝灰底色 #0f172a
 COLOR_PANEL_BG = (30, 41, 59)    # 卡片面板底色 #1e293b
 COLOR_PANEL_BORDER = (51, 65, 85) # 边框色
 COLOR_TEXT_MAIN = (248, 250, 252) # 主文字
 COLOR_TEXT_MUTED = (148, 163, 184) # 次要文字
-COLOR_PRIMARY = (59, 130, 246)   # 活力蓝
-COLOR_SUCCESS = (16, 185, 129)   # 翠绿 (确认/成功)
-COLOR_WARNING = (245, 158, 11)   # 琥珀黄 (Hinger铰链高亮)
-COLOR_DANGER = (239, 68, 68)     # 警戒红 (认输/超时)
-COLOR_CHIP = (79, 70, 229)       # 棋子主体色 (蓝紫质感)
+COLOR_PRIMARY = (59, 130, 246)   # 蓝色
+COLOR_SUCCESS = (16, 185, 129)   # 绿色 (确认/成功)
+COLOR_WARNING = (245, 158, 11)   # 黄色 (Hinger铰链高亮)
+COLOR_DANGER = (239, 68, 68)     # 红色 (认输/超时)
+COLOR_CHIP = (79, 70, 229)       # 棋子颜色
 COLOR_CHIP_EMPTY = (30, 41, 59)  # 棋盘空槽底座
 
 # MediaPipe 21个关节的标准骨骼拓扑连线
@@ -131,7 +131,7 @@ class HingerGameGUI:
         pygame.init()
         pygame.font.init()
         self.screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT), pygame.RESIZABLE)
-        pygame.display.set_caption("Hinger AI Championship - Pygame Interactive GUI with ASL Vision")
+        pygame.display.set_caption("Hinger Game - GUI & ASL Gesture Control")
         self.clock = pygame.time.Clock()
 
         # 状态机：'MENU', 'PLAYING', 'GAMEOVER'
@@ -184,6 +184,9 @@ class HingerGameGUI:
         self.hinger_cells = set()
 
         # 初始化自适应分辨率布局与字体
+        self.asl_chart_orig = self._load_asl_chart()
+        self.asl_chart_cache = None
+        self.asl_chart_cache_size = None
         self.width = SCREEN_WIDTH
         self.height = SCREEN_HEIGHT
         self._recalc_layout(self.width, self.height)
@@ -192,6 +195,17 @@ class HingerGameGUI:
         if self.camera_active:
             self.cam_thread = threading.Thread(target=self._camera_worker, daemon=True)
             self.cam_thread.start()
+
+    def _load_asl_chart(self):
+        """Load the optional ASL reference chart image (docs/ASL手语.png)."""
+        for path in ("docs/ASL手语.png", "ASL手语.png"):
+            if os.path.exists(path):
+                try:
+                    with open(path, "rb") as f:
+                        return pygame.image.load(f, "asl_chart.png").convert()
+                except Exception as e:
+                    print(f"[GUI] Could not load ASL chart {path}: {e}")
+        return None
 
     def _init_gesture_model(self):
         """Load the Task 7 classifier and initialise MediaPipe Hand Landmarker."""
@@ -207,6 +221,12 @@ class HingerGameGUI:
             return
 
         try:
+            try:
+                import numpy._core  # noqa: F401
+            except ImportError:
+                import numpy.core as _np_core
+                sys.modules["numpy._core"] = _np_core
+                sys.modules["numpy._core.multiarray"] = _np_core.multiarray
             with open(model_path, "rb") as f:
                 model_data = pickle.load(f)
                 self.clf_model = model_data["model"]
@@ -677,7 +697,7 @@ class HingerGameGUI:
 
     def render_menu(self):
         """Draw the main menu."""
-        title_s = self.font_huge.render("HINGER AI CHAMPIONSHIP", True, COLOR_PRIMARY)
+        title_s = self.font_huge.render("HINGER GAME", True, COLOR_PRIMARY)
         self.screen.blit(title_s, (self.width // 2 - title_s.get_width() // 2, int(self.height * 0.08)))
 
         sub_s = self.font_sub.render("Advanced Coursework GUI - Customization & Settings", True, COLOR_TEXT_MUTED)
@@ -780,7 +800,7 @@ class HingerGameGUI:
         mx, my = pygame.mouse.get_pos()
 
         # ================= 0. 顶部导航与快捷控制栏 =================
-        title_txt = self.font_title.render("HINGER AI CHAMPIONSHIP", True, COLOR_PRIMARY)
+        title_txt = self.font_title.render("HINGER GAME", True, COLOR_PRIMARY)
         self.screen.blit(title_txt, (self.board_x - 15, 22))
         sub_info = f"Mode: {self.menu_mode}  |  AI: {self.menu_ai_strategy.upper()}  |  {'Paused' if self.is_paused else 'In play'}"
         self.screen.blit(self.font_text.render(sub_info, True, COLOR_WARNING if self.is_paused else COLOR_TEXT_MUTED), (self.board_x - 15, 62))
@@ -864,8 +884,13 @@ class HingerGameGUI:
         colA = COLOR_SUCCESS if self.current_turn == 'A' else COLOR_TEXT_MUTED
         colB = COLOR_SUCCESS if self.current_turn == 'B' else COLOR_TEXT_MUTED
 
-        self.screen.blit(self.font_sub.render(infoA, True, colA), (score_panel.x + 20, score_panel.y + 18))
-        self.screen.blit(self.font_sub.render(infoB, True, colB), (score_panel.x + 20, score_panel.y + 52))
+        surfA = self.font_sub.render(infoA, True, colA)
+        surfB = self.font_sub.render(infoB, True, colB)
+        line_gap = max(6, int(6 * self.scale))
+        total_h = surfA.get_height() + line_gap + surfB.get_height()
+        start_y = score_panel.y + max(8, (score_panel.height - total_h) // 2)
+        self.screen.blit(surfA, (score_panel.x + 20, start_y))
+        self.screen.blit(surfB, (score_panel.x + 20, start_y + surfA.get_height() + line_gap))
 
         # ================= 3. 右上角：摄像头实时捕获与骨骼姿态 =================
         cam_panel = self.cam_panel_rect
@@ -873,13 +898,14 @@ class HingerGameGUI:
         pygame.draw.rect(self.screen, COLOR_PANEL_BORDER, cam_panel, 2, border_radius=16)
 
         cam_title = self.font_sub.render("Webcam and hand tracking", True, COLOR_TEXT_MAIN)
-        self.screen.blit(cam_title, (cam_panel.x + 20, cam_panel.y + 15))
+        self.screen.blit(cam_title, (cam_panel.x + 20, cam_panel.y + 14))
 
-        # 自适应摄像头尺寸
-        cam_preview_h = cam_panel.height - 70
+        # 自适应摄像头尺寸 (基于标题真实高度留足间距，彻底杜绝重叠)
+        cam_top = cam_panel.y + 14 + cam_title.get_height() + 10
+        cam_preview_h = max(100, cam_panel.bottom - cam_top - 16)
         cam_preview_w = int(cam_preview_h * (4.0 / 3.0))
-        if cam_preview_w > int(cam_panel.width * 0.55):
-            cam_preview_w = int(cam_panel.width * 0.55)
+        if cam_preview_w > int(cam_panel.width * 0.58):
+            cam_preview_w = int(cam_panel.width * 0.58)
             cam_preview_h = int(cam_preview_w * (3.0 / 4.0))
 
         # 从线程安全缓冲区提取最新视频帧与手部状态
@@ -894,64 +920,107 @@ class HingerGameGUI:
             frame_rgb = cv2.cvtColor(frame_to_show, cv2.COLOR_BGR2RGB)
             frame_resized = cv2.resize(frame_rgb, (cam_preview_w, cam_preview_h))
             cam_surf = pygame.image.frombuffer(frame_resized.tobytes(), (cam_preview_w, cam_preview_h), 'RGB')
-            self.screen.blit(cam_surf, (cam_panel.x + 20, cam_panel.y + 50))
+            self.screen.blit(cam_surf, (cam_panel.x + 20, cam_top))
 
             # 骨骼追踪状态指示角标
             stat_col = COLOR_SUCCESS if has_hand else (148, 163, 184)
             stat_txt = "Hand tracked" if has_hand else "Waiting for hand..."
             stat_surf = self.font_text.render(stat_txt, True, stat_col)
-            badge_rect = pygame.Rect(cam_panel.x + 25, cam_panel.y + 55, stat_surf.get_width() + 10, stat_surf.get_height() + 4)
-            pygame.draw.rect(self.screen, (15, 23, 42), badge_rect, border_radius=4)
-            self.screen.blit(stat_surf, (cam_panel.x + 30, cam_panel.y + 57))
+            badge_rect = pygame.Rect(cam_panel.x + 26, cam_top + 6, stat_surf.get_width() + 12, stat_surf.get_height() + 6)
+            pygame.draw.rect(self.screen, (15, 23, 42), badge_rect, border_radius=5)
+            self.screen.blit(stat_surf, (badge_rect.x + 6, badge_rect.y + 3))
         else:
-            no_cam_box = pygame.Rect(cam_panel.x + 20, cam_panel.y + 50, cam_preview_w, cam_preview_h)
+            no_cam_box = pygame.Rect(cam_panel.x + 20, cam_top, cam_preview_w, cam_preview_h)
             pygame.draw.rect(self.screen, (20, 28, 44), no_cam_box, border_radius=10)
             txt_nc = self.font_text.render("No webcam. Use mouse or keys.", True, COLOR_TEXT_MUTED)
             self.screen.blit(txt_nc, (no_cam_box.centerx - txt_nc.get_width() // 2, no_cam_box.centery - txt_nc.get_height() // 2))
 
         # 倒计时显示与步数统计
-        info_x = cam_panel.x + cam_preview_w + 35
+        info_x = cam_panel.x + 20 + cam_preview_w + 28
         elapsed = time.time() - self.turn_start_time
         remain = max(0, self.menu_time_limit - elapsed) if self.menu_time_limit > 0 else 999
         timer_col = COLOR_DANGER if remain <= 10 else COLOR_PRIMARY
 
         timer_title = self.font_text.render("Time left", True, COLOR_TEXT_MUTED)
-        self.screen.blit(timer_title, (info_x, cam_panel.y + 45))
+        self.screen.blit(timer_title, (info_x, cam_top))
 
         timer_txt = self.font_huge.render(f"{int(remain)}s" if self.menu_time_limit > 0 else "∞", True, timer_col)
-        self.screen.blit(timer_txt, (info_x, cam_panel.y + 75))
+        timer_y = cam_top + timer_title.get_height() + 6
+        self.screen.blit(timer_txt, (info_x, timer_y))
 
         move_txt = self.font_text.render(f"Moves: {self.move_count}", True, COLOR_TEXT_MAIN)
-        self.screen.blit(move_txt, (info_x, cam_panel.y + int(cam_panel.height * 0.62)))
+        move_y = max(timer_y + timer_txt.get_height() + 24, cam_panel.y + int(cam_panel.height * 0.62))
+        self.screen.blit(move_txt, (info_x, move_y))
 
-        # ================= 4. 右下角：动作决策、手势识别与双重确认 =================
+        # ================= 4. 右下角：动作决策、手势识别与 ASL 参照表 =================
         action_panel = self.action_panel_rect
         pygame.draw.rect(self.screen, COLOR_PANEL_BG, action_panel, border_radius=16)
         pygame.draw.rect(self.screen, COLOR_PANEL_BORDER, action_panel, 2, border_radius=16)
 
+        # 底部快捷键栏先确定位置，确保上方文字与 ASL 参照图均不会越界
+        ctrl_bar = self.font_text.render("Esc menu | Tab pause | Space confirm | A-Y move | Z concede", True, (200, 200, 200))
+        ctrl_y = action_panel.bottom - ctrl_bar.get_height() - 14
+        self.screen.blit(ctrl_bar, (action_panel.x + 22, ctrl_y))
+
+        # 右侧嵌入 ASL 手语参照图卡片 (等比缩放 + 白色圆角底框)
+        left_zone_w = action_panel.width - 44
+        if self.asl_chart_orig is not None:
+            chart_max_w = int(action_panel.width * 0.45)
+            chart_max_h = max(80, ctrl_y - (action_panel.y + 18) - 10)
+            orig_w, orig_h = self.asl_chart_orig.get_size()
+            inner_pad = 8
+            ratio = min((chart_max_w - 2 * inner_pad) / orig_w, (chart_max_h - 2 * inner_pad) / orig_h)
+            scaled_w = max(40, int(orig_w * ratio))
+            scaled_h = max(40, int(orig_h * ratio))
+
+            if self.asl_chart_cache_size != (scaled_w, scaled_h):
+                self.asl_chart_cache = pygame.transform.smoothscale(self.asl_chart_orig, (scaled_w, scaled_h))
+                self.asl_chart_cache_size = (scaled_w, scaled_h)
+
+            card_w = scaled_w + 2 * inner_pad
+            card_h = scaled_h + 2 * inner_pad
+            card_x = action_panel.right - card_w - 18
+            card_y = action_panel.y + 16 + max(0, (chart_max_h - card_h) // 2)
+            pygame.draw.rect(self.screen, (255, 255, 255), (card_x, card_y, card_w, card_h), border_radius=10)
+            pygame.draw.rect(self.screen, COLOR_PANEL_BORDER, (card_x, card_y, card_w, card_h), 1, border_radius=10)
+            self.screen.blit(self.asl_chart_cache, (card_x + inner_pad, card_y + inner_pad))
+
+            left_zone_w = max(200, card_x - (action_panel.x + 22) - 16)
+
+        act_x = action_panel.x + 22
         act_lbl = self.font_sub.render("Move and gesture confirmation", True, COLOR_TEXT_MAIN)
-        self.screen.blit(act_lbl, (action_panel.x + 20, action_panel.y + 15))
+        self.screen.blit(act_lbl, (act_x, action_panel.y + 14))
+        cur_y = action_panel.y + 14 + act_lbl.get_height() + 14
+
+        def render_fit_heading(text, color):
+            surf = self.font_huge.render(text, True, color)
+            if surf.get_width() > left_zone_w:
+                surf = self.font_title.render(text, True, color)
+            return surf
 
         curr_p = self.players[self.current_turn]
         if curr_p['agent'] is not None:
             # AI 回合面板状态
             if self.is_paused:
-                cand_txt = self.font_huge.render("Match paused", True, COLOR_WARNING)
-                self.screen.blit(cand_txt, (action_panel.x + 30, action_panel.y + 60))
-                pause_tip = self.font_sub.render("Press Tab or click Resume.", True, COLOR_TEXT_MUTED)
-                self.screen.blit(pause_tip, (action_panel.x + 30, action_panel.y + 140))
+                cand_txt = render_fit_heading("Match paused", COLOR_WARNING)
+                self.screen.blit(cand_txt, (act_x, cur_y))
+                cur_y += cand_txt.get_height() + 12
+                pause_tip = self.font_text.render("Press Tab or click Resume.", True, COLOR_TEXT_MUTED)
+                self.screen.blit(pause_tip, (act_x, cur_y))
             elif self.ai_thinking:
                 self.ai_think_frame += 1
                 dots = "." * ((self.ai_think_frame // 12) % 4)
-                cand_txt = self.font_huge.render(f"AI thinking{dots}", True, COLOR_WARNING)
-                self.screen.blit(cand_txt, (action_panel.x + 30, action_panel.y + 60))
-                think_tip = self.font_sub.render(f"Searching with {self.menu_ai_strategy.upper()}...", True, COLOR_SUCCESS)
-                self.screen.blit(think_tip, (action_panel.x + 30, action_panel.y + 140))
+                cand_txt = render_fit_heading(f"AI thinking{dots}", COLOR_WARNING)
+                self.screen.blit(cand_txt, (act_x, cur_y))
+                cur_y += cand_txt.get_height() + 12
+                think_tip = self.font_text.render(f"Searching with {self.menu_ai_strategy.upper()}...", True, COLOR_SUCCESS)
+                self.screen.blit(think_tip, (act_x, cur_y))
             else:
-                cand_txt = self.font_huge.render(f"{curr_p['name']}'s turn", True, COLOR_PRIMARY)
-                self.screen.blit(cand_txt, (action_panel.x + 30, action_panel.y + 60))
-                ai_tip = self.font_sub.render(f"Preparing the next move...", True, COLOR_TEXT_MUTED)
-                self.screen.blit(ai_tip, (action_panel.x + 30, action_panel.y + 140))
+                cand_txt = render_fit_heading(f"{curr_p['name']}'s turn", COLOR_PRIMARY)
+                self.screen.blit(cand_txt, (act_x, cur_y))
+                cur_y += cand_txt.get_height() + 12
+                ai_tip = self.font_text.render("Preparing the next move...", True, COLOR_TEXT_MUTED)
+                self.screen.blit(ai_tip, (act_x, cur_y))
         else:
             # 人类回合面板状态
             current_candidate = self.locked_letter or self.current_detected_letter
@@ -959,45 +1028,51 @@ class HingerGameGUI:
 
             conf_str = ""
             if current_candidate and not self.locked_letter and self.current_confidence > 0:
-                conf_str = f"(confidence: {self.current_confidence:.1%})"
+                conf_str = f"({self.current_confidence:.0%})"
 
             cand_col = COLOR_WARNING if self.locked_letter else (COLOR_SUCCESS if current_candidate else COLOR_PRIMARY)
-            cand_txt = self.font_huge.render(cand_str, True, cand_col)
-            self.screen.blit(cand_txt, (action_panel.x + 30, action_panel.y + 55))
+            cand_txt = render_fit_heading(cand_str, cand_col)
+            self.screen.blit(cand_txt, (act_x, cur_y))
 
             if conf_str:
                 conf_surf = self.font_sub.render(conf_str, True, COLOR_SUCCESS)
-                self.screen.blit(conf_surf, (action_panel.x + 35 + cand_txt.get_width(), action_panel.y + 68))
+                if cand_txt.get_width() + 12 + conf_surf.get_width() <= left_zone_w:
+                    conf_y = cur_y + (cand_txt.get_height() - conf_surf.get_height()) // 2
+                    self.screen.blit(conf_surf, (act_x + cand_txt.get_width() + 12, conf_y))
+                else:
+                    cur_y += cand_txt.get_height() + 4
+                    self.screen.blit(conf_surf, (act_x, cur_y))
+                    cur_y += conf_surf.get_height() + 6
+                    cand_txt = None
 
-            # 动态蓄力进度条或锁定状态提示
+            if cand_txt is not None:
+                cur_y += cand_txt.get_height() + 14
+
+            # 动态蓄力进度条或锁定状态提示 (宽度严格限制在左半区 left_zone_w 内)
             if self.locked_letter:
-                lock_tip = self.font_sub.render(f"Locked {self.locked_letter}. Space to play, Esc to cancel.", True, COLOR_WARNING)
-                self.screen.blit(lock_tip, (action_panel.x + 30, action_panel.y + 130))
+                lock_tip = self.font_text.render(f"Locked {self.locked_letter}. Press Space to play.", True, COLOR_WARNING)
+                self.screen.blit(lock_tip, (act_x, cur_y))
+                lock_tip2 = self.font_text.render("Press Esc to cancel.", True, COLOR_TEXT_MUTED)
+                self.screen.blit(lock_tip2, (act_x, cur_y + lock_tip.get_height() + 6))
             elif self.dwell_letter and self.dwell_letter == self.current_detected_letter:
                 dwell_time = time.time() - self.dwell_start_time
                 ratio = min(1.0, dwell_time / self.DWELL_DURATION)
 
-                bar_x = action_panel.x + 30
-                bar_y = action_panel.y + 120
-                bar_w = min(400, action_panel.width - 60)
+                bar_w = min(320, left_zone_w)
                 bar_h = 16
-                pygame.draw.rect(self.screen, (20, 28, 44), (bar_x, bar_y, bar_w, bar_h), border_radius=8)
+                pygame.draw.rect(self.screen, (20, 28, 44), (act_x, cur_y, bar_w, bar_h), border_radius=8)
                 fill_w = int(bar_w * ratio)
                 if fill_w > 0:
-                    pygame.draw.rect(self.screen, COLOR_SUCCESS, (bar_x, bar_y, fill_w, bar_h), border_radius=8)
-                pygame.draw.rect(self.screen, COLOR_PANEL_BORDER, (bar_x, bar_y, bar_w, bar_h), 1, border_radius=8)
+                    pygame.draw.rect(self.screen, COLOR_SUCCESS, (act_x, cur_y, fill_w, bar_h), border_radius=8)
+                pygame.draw.rect(self.screen, COLOR_PANEL_BORDER, (act_x, cur_y, bar_w, bar_h), 1, border_radius=8)
 
                 pct_txt = self.font_text.render(f"Hold steady to play: {int(ratio * 100)}%", True, COLOR_SUCCESS)
-                self.screen.blit(pct_txt, (bar_x, bar_y + 24))
+                self.screen.blit(pct_txt, (act_x, cur_y + bar_h + 10))
             else:
-                flow_tip = self.font_text.render("Press Space to lock, then Space again to play.", True, COLOR_TEXT_MUTED)
-                self.screen.blit(flow_tip, (action_panel.x + 30, action_panel.y + 120))
-                flow_tip2 = self.font_text.render("Or hold the gesture for 1.5 seconds to play.", True, COLOR_TEXT_MUTED)
-                self.screen.blit(flow_tip2, (action_panel.x + 30, action_panel.y + 150))
-
-        # 底部快捷键全局操作提示
-        ctrl_bar = self.font_text.render("Esc menu | Tab pause | Space confirm | A-Y move | Z concede", True, (200, 200, 200))
-        self.screen.blit(ctrl_bar, (action_panel.x + 30, action_panel.y + int(action_panel.height * 0.82)))
+                flow_tip = self.font_text.render("Space: lock, then Space to play.", True, COLOR_TEXT_MUTED)
+                self.screen.blit(flow_tip, (act_x, cur_y))
+                flow_tip2 = self.font_text.render("Or hold a gesture for 1.5s to play.", True, COLOR_TEXT_MUTED)
+                self.screen.blit(flow_tip2, (act_x, cur_y + flow_tip.get_height() + 8))
 
     def render_gameover_modal(self):
         """Draw the match result dialog."""

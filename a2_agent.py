@@ -80,8 +80,8 @@ class Agent:
         """
         self.name = name
         self.modes = ['minimax', 'alphabeta', 'mcts']
-        self.search_depth = 3          # 极小极大搜索深度（深度为3已能在几秒内完成严密推演）
-        self.mcts_simulations = 150    # MCTS 随机模拟次数（兼顾决策质量与响应速度）
+        self.search_depth = 3          # 极小极大搜索深度
+        self.mcts_simulations = 150    # MCTS 随机模拟次数
 
     def __str__(self):
         """2.2) Return a readable description of the agent."""
