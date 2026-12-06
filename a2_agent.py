@@ -24,6 +24,9 @@ class MCTSNode:
     """
 
     def __init__(self, state, parent=None, move=None, step_reward=0.0):
+        # A node stores a board position and its simulation results.
+        # 每个节点保存一个棋盘局面。visits 统计经过这里的次数，total_reward 累加这些模拟的收益。
+        # parent 用于回到上一层，untried_moves 保存还没建成子节点的合法走法。
         self.state = state
         self.parent = parent
         self.move = move                    # 导致到达该节点的动作字母 (A-Y)
@@ -58,7 +61,10 @@ class MCTSNode:
         best_score = -math.inf
         best_child_node = None
         for child in self.children:
+            # UCB1 balances high estimated rewards with exploration.
+            # 即时净收益加平均模拟收益，衡量已试走法的表现。探索项则额外鼓励访问少的走法。
             exploit = child.step_reward + (child.total_reward / child.visits)
+            # 访问次数越少，探索加分越高，让还没充分测试的走法也有机会。
             explore = math.sqrt((2.0 * math.log(self.visits)) / child.visits)
             ucb1 = exploit + c_param * 20.0 * explore
             if ucb1 > best_score:
@@ -80,6 +86,8 @@ class Agent:
         """
         self.name = name
         self.modes = ['minimax', 'alphabeta', 'mcts']
+        # Search three moves ahead to keep the search manageable.
+        # 深度 3 包含现在要选的这一手。每试走一手就减 1，搜到 0 就用公式估分。
         self.search_depth = 3          # 极小极大搜索深度
         self.mcts_simulations = 150    # MCTS 随机模拟次数
 
@@ -102,6 +110,9 @@ class Agent:
         2.4) Evaluate a non-terminal state at the search depth limit.
         Remaining hingers give the player to move a chance to earn 100 bonus points.
         """
+        # Estimate the board as 50 times the number of remaining Hingers.
+        # 例如剩 2 个 Hinger，evaluate() 返回 100。这里的 50 是估分权重。
+        # 对局时实际移除一个 Hinger 的奖励是 100 分，由 move() 计算。
         return state.numHingers() * 50
 
     def next_move(self, state, mode='alphabeta'):
@@ -109,6 +120,8 @@ class Agent:
         2.3) Choose a move for the given board and strategy.
         Default to Alpha-Beta. Minimax and MCTS are also available.
         """
+        # next_move() uses Alpha-Beta if no supported mode is passed in.
+        # 这里是方法的默认策略。GUI 可以根据菜单设置显式传入其他策略。
         if mode not in self.modes:
             mode = 'alphabeta'
 
@@ -124,7 +137,9 @@ class Agent:
         best_val = -math.inf
         best_action = None
 
-        # 动作预排序 (Move Ordering)：优先评估即时净收益高的动作，极大提升 Alpha-Beta 剪枝概率
+        # At the root, try moves with a higher immediate gain first.
+        # 对每个候选走法复制一份棋盘再试走，把奖励减去扣分作为排序依据。
+        # 早一点找到高分备选，就能更早提高 alpha，后面更容易剪枝。
         evaluated_actions = []
         for action in actions:
             ns = State(state.grid)
@@ -135,6 +150,7 @@ class Agent:
         alpha = -math.inf
         beta = math.inf
         for reward, action, next_state in evaluated_actions:
+            # 当前这一步已经试走，所以剩余深度减 1。False 表示接下来轮到对手。
             if mode == 'minimax':
                 val = reward + self._minimax(next_state, self.search_depth - 1, False)
             else:
@@ -166,7 +182,9 @@ class Agent:
             if b > 0:
                 return a
 
-        # 2. 否则选择扣分较低的走法 (带 25% 探索随机性)
+        # If no Hinger is available, usually pick a low-cost move.
+        # 找不到有奖励的走法时，25% 的概率随机挑一步，否则选扣分最小的走法。
+        # 保留一些随机性，可以让不同模拟走出不同路线。
         if random.random() < 0.25:
             return random.choice(actions)
 
@@ -185,12 +203,14 @@ class Agent:
         root = MCTSNode(State(root_state.grid))
 
         for _ in range(self.mcts_simulations):
-            # 1. Selection (选择阶段：沿最佳 UCB1 路径下潜)
+            # 1. Selection: follow the best UCB1 child.
+            # 从根节点开始。如果当前位置的合法走法都已经展开，就按 UCB1 选一个子节点继续往下。
             node = root
             while not node.is_terminal() and node.is_fully_expanded():
                 node = node.best_child()
 
-            # 2. Expansion (扩展阶段：挂载一个未探索节点)
+            # 2. Expansion: add one untried move to the tree.
+            # 在找到还有未尝试走法的位置后，从列表取出一个合法走法，试走并把新局面挂成子节点。
             if not node.is_terminal() and not node.is_fully_expanded():
                 move = node.untried_moves.pop(random.randrange(len(node.untried_moves)))
                 next_state = State(node.state.grid)
@@ -200,10 +220,12 @@ class Agent:
                 node.children.append(child_node)
                 node = child_node
 
-            # 3. Simulation (推演阶段：启发式快速对弈到局末或限制步数)
+            # 3. Simulation: play forward for up to eight moves.
+            # 复制展开后的局面，用快速策略继续试走。棋盘走空或达到 8 步就结束。
             sim_state = State(node.state.grid)
             sim_reward = 0.0
-            is_my_turn = False  # node 是我方走完的状态，下一步轮到对手
+            is_my_turn = False  # 此实现从对手一方开始记模拟收益，之后每步切换正负。
+            # 150 是完整循环的次数。8 是每轮模拟阶段最多试走的步数。
             max_sim_steps = 8
             steps = 0
             while sum(sum(r) for r in sim_state.grid) > 0 and steps < max_sim_steps:
@@ -216,7 +238,8 @@ class Agent:
                 is_my_turn = not is_my_turn
                 steps += 1
 
-            # 4. Backpropagation (回溯阶段：更新路径上所有节点的访问次数和累计得分)
+            # 4. Backpropagation: update the nodes along the path.
+            # 本轮的模拟收益加到经过节点的累计收益，每个节点的访问次数也加 1。
             while node is not None:
                 node.visits += 1
                 node.total_reward += sim_reward
@@ -225,7 +248,8 @@ class Agent:
         if not root.children:
             return random.choice(self.get_possible_actions(root_state))
 
-        # 挑选综合收益 (即时落子净得分 + 远期平均收益) 最高的子节点作为最终动作
+        # Choose the move with the best gain plus average rollout reward.
+        # 最终只比较根节点下面的候选走法。平均模拟收益用累计收益除以访问次数。
         best_move_node = max(root.children, key=lambda c: (c.step_reward + (c.total_reward / c.visits)))
         return best_move_node.move
 
@@ -235,10 +259,13 @@ class Agent:
         """Search the game tree using Minimax."""
         actions = self.get_possible_actions(state)
 
-        # 触底或游戏终局：返回棋盘静态评估分
+        # Stop at the depth limit or when no legal move remains.
+        # depth 表示还能往下试几步。回传的是从我方角度看的分数，所以轮到对手时取负。
         if depth == 0 or not actions:
             return self.evaluate(state) if is_maximizing else -self.evaluate(state)
 
+        # Maximise on our turn and minimise on the opponent's turn.
+        # 我方净收益加分，对手净收益扣分。两边轮流试走，每次递归减少一层深度。
         if is_maximizing:
             max_eval = -math.inf
             for action in actions:
@@ -258,6 +285,10 @@ class Agent:
 
     def _alphabeta(self, state, depth, alpha, beta, is_maximizing):
         """Search the game tree using Alpha-Beta pruning."""
+        # Alpha is a lower bound and beta is an upper bound.
+        # Prune when beta <= alpha.
+        # alpha 记录最大化一方已经找到的下界，beta 记录最小化一方已经找到的上界。
+        # 当上界小于或等于下界时，当前分支剩余的回应已经无法改善已有选择。
         actions = self.get_possible_actions(state)
 
         if depth == 0 or not actions:
@@ -281,6 +312,7 @@ class Agent:
                 cost, bonus = next_state.move(action)
                 eval_score = -(bonus - cost) + self._alphabeta(next_state, depth - 1, alpha, beta, True)
                 min_eval = min(min_eval, eval_score)
+                # PPT 举例：已有 6 分的备选，若对手能把另一个走法压到 4 分，就可以跳过其余回应。
                 beta = min(beta, eval_score)
                 if beta <= alpha:
                     break  # 我方之前有更好的选择，本支路被剪枝
@@ -311,6 +343,8 @@ def tester():
     print("\n--- Strategy comparison (search depth: 3) ---")
 
     # 1. 测试 Minimax 纯极大极小搜索
+    # Time each strategy on the same board.
+    # 用同一个测试棋盘比较三种算法的耗时。换一个局面，结果可能不同。
     t0 = time.time()
     mv_mini = agent.next_move(test_state, mode='minimax')
     t_mini = time.time() - t0
@@ -320,6 +354,8 @@ def tester():
     t0 = time.time()
     mv_ab = agent.next_move(test_state, mode='alphabeta')
     t_ab = time.time() - t0
+    # Divide Minimax time by Alpha-Beta time to get the speedup on this board.
+    # PPT 用的是那次记录的 0.1619 ÷ 0.0494 ≈ 3.3。这个比值比较的是用时。
     speedup = (t_mini / t_ab) if t_ab > 0 else 1.0
     print(f"[2] Alpha-Beta chose {mv_ab} in {t_ab:.4f}s ({speedup:.1f}x faster than Minimax)")
 
